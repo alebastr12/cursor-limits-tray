@@ -1,4 +1,5 @@
 import XCTest
+import Combine
 @testable import CursorLimitsTray
 
 @MainActor
@@ -43,6 +44,16 @@ final class MenuBarVisibilityTests: XCTestCase {
         XCTAssertEqual(output.segments.map(\.remainingPercent), [60])
         XCTAssertEqual(output.cursorSeverity, .ok)
         XCTAssertEqual(output.qwenSeverity, .unknown)
+    }
+
+    func testSelectionChangesPublish() {
+        let defaults = UserDefaults(suiteName: "MenuBarVisibilityTests-\(UUID().uuidString)")!
+        let store = MenuBarVisibility(defaults: defaults)
+        var fired = false
+        let cancellable = store.$selection.dropFirst().sink { _ in fired = true }
+        store.setProvider(.qwen, visible: false)
+        XCTAssertTrue(fired)
+        cancellable.cancel()
     }
 
     func testHiddenProviderStoresSurviveRecreation() {

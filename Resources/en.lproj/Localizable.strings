@@ -214,3 +214,23 @@
 "notification.update_title" = "Tray AI limits updated";
 "notification.update_body" = "Version %@ installed. Restarting.";
 "settings.version_line" = "Version %@";
+
+"limit.qwen_plan" = "Plan";
+"limit.qwen_week_tokens" = "Tokens · 7 days";
+"limit.qwen_rolling_7d" = "Local Qwen Code usage · rolling 7 days";
+"popover.show_in_menubar" = "Show in menu bar";
+"popover.hide_provider" = "Show provider in menu bar";
+"settings.qwen_need" = "Sign in to Qwen Code (/auth) or add a Token Plan Cookie";
+"settings.qwen_bad" = "Configured · no connection";
+"settings.qwen_token_plan" = "QwenCloud Token Plan";
+"settings.qwen_cookie" = "Cookie header";
+"settings.qwen_cookie_hint" = "Open the Token Plan page, copy the Cookie header from the .../personal/api/v2/usage request, and paste it here. It is stored in the app's 0600 file, without Keychain.";
+"settings.qwen_open_console" = "Open Token Plan";
+"settings.qwen_save_cookie" = "Save Cookie";
+"settings.qwen_remove_cookie" = "Remove Cookie";
+"settings.qwen_cookie_saved" = "Token Plan Cookie saved.";
+"settings.qwen_removed" = "Token Plan Cookie removed.";
+"error.qwen_plus_auth" = "Qwen Code session expired — run /auth in Qwen Code.";
+"error.qwen_tp_auth" = "Token Plan Cookie expired — copy a fresh Cookie.";
+"error.qwen_tp_network" = "Couldn’t reach QwenCloud.";
+"error.qwen_tp_no_windows" = "Token Plan returned no usage windows.";

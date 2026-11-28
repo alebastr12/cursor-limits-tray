@@ -211,16 +211,18 @@ private struct ProviderSection: View {
                     }
                 }
                 Spacer()
-                Toggle(isOn: Binding(
-                    get: { visibility.selection.isProviderVisible(provider) },
-                    set: { visibility.setProvider(provider, visible: $0) }
-                )) {
-                    EmptyView()
+                if snapshot.rows.contains(where: { $0.percentUsed != nil }) {
+                    Toggle(isOn: Binding(
+                        get: { visibility.selection.isProviderVisible(provider) },
+                        set: { visibility.setProvider(provider, visible: $0) }
+                    )) {
+                        EmptyView()
+                    }
+                    .toggleStyle(.checkbox)
+                    .controlSize(.mini)
+                    .help(L10n.tr("popover.hide_provider"))
+                    .accessibilityLabel(L10n.tr("popover.hide_provider"))
                 }
-                .toggleStyle(.checkbox)
-                .controlSize(.mini)
-                .help(L10n.tr("popover.hide_provider"))
-                .accessibilityLabel(L10n.tr("popover.hide_provider"))
                 statusChip
             }
 

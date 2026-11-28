@@ -214,3 +214,23 @@
 "notification.update_title" = "Tray AI limits обновлён";
 "notification.update_body" = "Версия %@ установлена. Перезапуск.";
 "settings.version_line" = "Версия %@";
+
+"limit.qwen_plan" = "План";
+"limit.qwen_week_tokens" = "Токены · 7 дней";
+"limit.qwen_rolling_7d" = "Локальная статистика Qwen Code · скользящие 7 дней";
+"popover.show_in_menubar" = "Показывать в меню-баре";
+"popover.hide_provider" = "Показывать провайдера в меню-баре";
+"settings.qwen_need" = "Войдите в Qwen Code (/auth) или добавьте Cookie Token Plan";
+"settings.qwen_bad" = "Настроено · нет связи";
+"settings.qwen_token_plan" = "QwenCloud Token Plan";
+"settings.qwen_cookie" = "Заголовок Cookie";
+"settings.qwen_cookie_hint" = "Откройте страницу Token Plan, скопируйте заголовок Cookie из запроса .../personal/api/v2/usage и вставьте сюда. Хранится в файле приложения 0600, без Keychain.";
+"settings.qwen_open_console" = "Открыть Token Plan";
+"settings.qwen_save_cookie" = "Сохранить Cookie";
+"settings.qwen_remove_cookie" = "Удалить Cookie";
+"settings.qwen_cookie_saved" = "Cookie Token Plan сохранён.";
+"settings.qwen_removed" = "Cookie Token Plan удалён.";
+"error.qwen_plus_auth" = "Сессия Qwen Code истекла — выполните /auth в Qwen Code.";
+"error.qwen_tp_auth" = "Cookie Token Plan истёк — скопируйте новый.";
+"error.qwen_tp_network" = "Не удалось связаться с QwenCloud.";
+"error.qwen_tp_no_windows" = "Token Plan не вернул окна лимитов.";

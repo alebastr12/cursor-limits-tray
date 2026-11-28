@@ -20,7 +20,8 @@ enum SnapshotExporter {
         var snap = poller.snapshot
         let showConnectG = snap.chatGPT.rows.isEmpty
         let showConnectA = snap.claude.rows.isEmpty
-        if snap.cursor.rows.isEmpty && snap.chatGPT.rows.isEmpty && snap.claude.rows.isEmpty {
+        if snap.cursor.rows.isEmpty && snap.chatGPT.rows.isEmpty
+            && snap.claude.rows.isEmpty && snap.qwen.rows.isEmpty {
             snap = .demo
         }
         write(

@@ -44,21 +44,25 @@ final class MenuBarVisibility: ObservableObject {
     }
 
     func setProvider(_ provider: MenuBarSegment.Provider, visible: Bool) {
+        var next = selection
         if visible {
-            selection.hiddenProviders.remove(provider.id)
+            next.hiddenProviders.remove(provider.id)
         } else {
-            selection.hiddenProviders.insert(provider.id)
+            next.hiddenProviders.insert(provider.id)
         }
+        selection = next
         persist()
     }
 
     func setRow(provider: MenuBarSegment.Provider, rowID: String, visible: Bool) {
         let key = Selection.rowKey(provider: provider, rowID: rowID)
+        var next = selection
         if visible {
-            selection.hiddenRows.remove(key)
+            next.hiddenRows.remove(key)
         } else {
-            selection.hiddenRows.insert(key)
+            next.hiddenRows.insert(key)
         }
+        selection = next
         persist()
     }
 

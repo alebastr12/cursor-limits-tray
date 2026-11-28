@@ -1,8 +1,8 @@
 # Tray AI limits
 
-Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **OpenCode Go** usage limits.
+Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **OpenCode Go** / **Qwen** usage limits.
 
-Нативное приложение в строке меню macOS: живые лимиты OpenCode Go, Cursor, ChatGPT и Claude.
+Нативное приложение в строке меню macOS: живые лимиты OpenCode Go, Cursor, ChatGPT, Claude и Qwen.
 
 Репозиторий: [`cursor-limits-tray`](https://github.com/alebastr12/cursor-limits-tray) (имя продукта — **Tray AI limits**).
 
@@ -19,8 +19,21 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 - ChatGPT и Claude — вход в окне приложения (WKWebView), без чтения паролей браузера
 - ChatGPT: если web-сессия истекла — локальный fallback на вход Codex CLI (источник виден в попапе)
 - OpenCode Go — лимиты 5ч / неделя / месяц из локального входа OpenCode или Go API key
+- Qwen Plus — план и локальные токены Qwen Code за 7 дней (серверного API остатка кредитов у Plus нет)
+- QwenCloud Token Plan — лимиты 5ч / неделя / месяц по Cookie из консоли (без Keychain)
+- Чекбоксы в попапе: какие лимиты и провайдеры показывать в строке меню
 - Опциональные уведомления о низком остатке (≤15%, не чаще раза в 12 часов)
 - Автообновление из GitHub Releases (можно отключить в Настройках)
+
+## Что нового в 0.2.34
+
+- Добавлен провайдер **Qwen**: Qwen Plus (план + локальные токены Qwen Code за 7 дней) и **QwenCloud Token Plan** (5ч / неделя / месяц).
+- Plus не имеет серверного API остатка кредитов: приложение честно показывает локальную статистику, а не выдуманный процент.
+- Token Plan читает те же окна, что и консоль QwenCloud, по вставленному `Cookie`; хранится в файле приложения `0600`, без Keychain.
+- В попапе появились чекбоксы: скрыть отдельный лимит или всего провайдера из строки меню.
+- Обновление OAuth-сессии Qwen Code использует тот же lock и атомарную запись, что и CLI, поэтому вход в Qwen Code не ломается.
+- Настройки: подключение Qwen, поле Cookie для Token Plan и удаление Cookie.
+- Тесты: **82**.
 
 ## Что нового в 0.2.33
 

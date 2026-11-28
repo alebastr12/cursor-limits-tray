@@ -49,7 +49,6 @@ struct SettingsView: View {
     @State private var manualClaudeCookie = ""
     @State private var manualOpenCodeKey = ""
     @State private var manualQwenCloudCookie = ""
-    @State private var showQwenTokenPlan = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
 
@@ -202,44 +201,41 @@ struct SettingsView: View {
                         .foregroundStyle(.red)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-
-                DisclosureGroup(L10n.tr("settings.qwen_token_plan"), isExpanded: $showQwenTokenPlan) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(L10n.tr("settings.qwen_cookie_hint"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        secretField(L10n.tr("settings.qwen_cookie"), text: $manualQwenCloudCookie)
-
-                        HStack {
-                            Button(L10n.tr("settings.qwen_open_console")) {
-                                if let url = URL(string: "https://home.qwencloud.com/billing/subscription/token-plan-individual") {
-                                    NSWorkspace.shared.open(url)
-                                }
-                            }
-                            Button(L10n.tr("settings.qwen_save_cookie")) {
-                                poller.saveQwenCloudCookie(manualQwenCloudCookie)
-                                statusIsError = false
-                                statusMessage = L10n.tr("settings.qwen_cookie_saved")
-                            }
-                            if SessionSecrets.get(.qwenCloudCookie) != nil {
-                                Button(L10n.tr("settings.qwen_remove_cookie"), role: .destructive) {
-                                    poller.forgetQwenCloud()
-                                    manualQwenCloudCookie = ""
-                                    statusIsError = false
-                                    statusMessage = L10n.tr("settings.qwen_removed")
-                                }
-                            }
-                        }
-                    }
-                    .padding(.top, 4)
-                }
             }
             .padding(14)
             .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
 
             Form {
+                Section(L10n.tr("settings.qwen_token_plan")) {
+                    Text(L10n.tr("settings.qwen_cookie_hint"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    secretField(L10n.tr("settings.qwen_cookie"), text: $manualQwenCloudCookie)
+
+                    HStack {
+                        Button(L10n.tr("settings.qwen_open_console")) {
+                            if let url = URL(string: "https://home.qwencloud.com/billing/subscription/token-plan-individual") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                        Button(L10n.tr("settings.qwen_save_cookie")) {
+                            poller.saveQwenCloudCookie(manualQwenCloudCookie)
+                            statusIsError = false
+                            statusMessage = L10n.tr("settings.qwen_cookie_saved")
+                        }
+                        if SessionSecrets.get(.qwenCloudCookie) != nil {
+                            Button(L10n.tr("settings.qwen_remove_cookie"), role: .destructive) {
+                                poller.forgetQwenCloud()
+                                manualQwenCloudCookie = ""
+                                statusIsError = false
+                                statusMessage = L10n.tr("settings.qwen_removed")
+                            }
+                        }
+                    }
+                }
+
                 Section(L10n.tr("settings.polling")) {
                     HStack {
                         Text(L10n.tr("settings.interval"))

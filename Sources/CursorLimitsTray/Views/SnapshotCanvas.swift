@@ -65,6 +65,15 @@ struct SnapshotCanvas: View {
                         connectLabel: L10n.tr("settings.connect_opencode")
                     )
                 }
+                if snapshot.isDemo || !snapshot.qwen.rows.isEmpty {
+                    canvasProvider(
+                        snapshot.qwen,
+                        provider: .qwen,
+                        connected: !snapshot.qwen.rows.isEmpty,
+                        showConnect: false,
+                        connectLabel: L10n.tr("settings.qwen_need")
+                    )
+                }
             }
             .padding(16)
 
@@ -113,6 +122,12 @@ struct SnapshotCanvas: View {
                 Text(snap.name)
                     .font(.system(.title3, design: .rounded).weight(.semibold))
                 Spacer()
+                if snap.rows.contains(where: { $0.percentUsed != nil }) {
+                    Toggle("", isOn: .constant(true))
+                        .toggleStyle(.checkbox)
+                        .controlSize(.mini)
+                        .labelsHidden()
+                }
                 HStack(spacing: 4) {
                     Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
                     Text(connected ? L10n.connected : L10n.notConnected)
@@ -139,6 +154,12 @@ struct SnapshotCanvas: View {
                         Spacer()
                         if let remaining = row.remainingLabel {
                             Text(remaining).font(.subheadline.monospacedDigit().weight(.semibold))
+                        }
+                        if row.percentUsed != nil {
+                            Toggle("", isOn: .constant(true))
+                                .toggleStyle(.checkbox)
+                                .controlSize(.mini)
+                                .labelsHidden()
                         }
                     }
                     Text(row.detail).font(.caption).foregroundStyle(.secondary)
