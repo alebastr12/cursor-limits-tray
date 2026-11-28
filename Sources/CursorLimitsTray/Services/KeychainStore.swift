@@ -38,6 +38,7 @@ enum KeychainStore {
         case claudeSessionCookie = "claude.sessionCookie"
         case claudeBearerOverride = "claude.bearerOverride"
         case openCodeGoAPIKey = "opencodego.apiKey"
+        case qwenCloudCookie = "qwencloud.cookie"
     }
 
     static func save(_ value: String, account: Account) throws {

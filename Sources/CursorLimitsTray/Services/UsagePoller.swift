@@ -62,6 +62,7 @@ final class UsagePoller: ObservableObject {
     @Published var chatGPTAutoSource: String?
     @Published var claudeAutoSource: String?
     @Published var openCodeGoAutoSource: String?
+    @Published private(set) var qwenSource: String?
     @Published var connectionNote: String?
 
     func applyDemoSnapshot() {
@@ -80,6 +81,7 @@ final class UsagePoller: ObservableObject {
         openCodeGoAutoSource = nil
         qwenConnected = true
         qwenConfigured = true
+        qwenSource = "Qwen Plus · demo"
         providerWarning = nil
         publishMenuBar()
     }
@@ -88,6 +90,7 @@ final class UsagePoller: ObservableObject {
     private var inFlight: Task<Void, Never>?
     private var didStart = false
     private var startObserver: NSObjectProtocol?
+    private var cancellables = Set<AnyCancellable>()
     /// Only the newest refresh may publish results.
     private var refreshGeneration = 0
     /// After an auth failure, skip the doomed web-session exchange for a while.
@@ -115,6 +118,16 @@ final class UsagePoller: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor in self?.start() }
         }
+
+        MenuBarVisibility.shared.$selection
+            .dropFirst()
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    self?.updateProviderWarning()
+                    self?.publishMenuBar()
+                }
+            }
+            .store(in: &cancellables)
     }
 
     deinit {
@@ -164,17 +177,17 @@ final class UsagePoller: ObservableObject {
         timer?.invalidate()
         let interval = AppPreferences.pollIntervalSeconds
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refreshNow() }
+            Task { @MainActor in await self?.refresh() }
         }
     }
 
     func refreshNow() {
-        // Manual refresh: retry the web session even if it failed recently.
+        // Manual refresh: retry every source and bypass Qwen's caches.
         chatGPTAuthFailedAt = nil
         refreshGeneration &+= 1
         let generation = refreshGeneration
         inFlight?.cancel()
-        inFlight = Task { await refresh(generation: generation) }
+        inFlight = Task { await refresh(generation: generation, force: true) }
     }
 
     /// Snapshot/helper: app secrets only — never browser Safe Storage.
@@ -298,6 +311,7 @@ final class UsagePoller: ObservableObject {
         openCodeGoAutoDisabled = false
         qwenConnected = false
         qwenConfigured = false
+        qwenSource = nil
         chatGPTAutoSource = nil
         claudeAutoSource = nil
         openCodeGoAutoSource = nil
@@ -373,6 +387,28 @@ final class UsagePoller: ObservableObject {
         refreshNow()
     }
 
+    func saveQwenCloudCookie(_ cookie: String) {
+        let trimmed = cookie.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        SessionSecrets.set(trimmed, account: .qwenCloudCookie)
+        qwenConfigured = true
+        connectionNote = L10n.tr("settings.qwen_cookie_saved")
+        refreshNow()
+    }
+
+    /// Remove the Token Plan Cookie. Qwen Plus credentials belong to Qwen Code
+    /// and are left untouched.
+    func forgetQwenCloud() {
+        SessionSecrets.clear(.qwenCloudCookie)
+        ProviderActivity.clear(.qwen)
+        snapshot.qwen.rows.removeAll { $0.id.hasPrefix("qwen-tp-") }
+        qwenSource = snapshot.qwen.rows.isEmpty ? nil : snapshot.qwen.status
+        qwenConnected = !snapshot.qwen.rows.isEmpty
+        updateProviderWarning()
+        publishMenuBar()
+        refreshNow()
+    }
+
     /// Remove OpenCode Go from the tray. The local OpenCode login is left alone;
     /// auto-detection stays disabled until the user explicitly reconnects.
     func forgetOpenCodeGo() {
@@ -404,14 +440,14 @@ final class UsagePoller: ObservableObject {
     /// Entry point for snapshots/probes/timer callers.
     func refresh() async {
         refreshGeneration &+= 1
-        await refresh(generation: refreshGeneration)
+        await refresh(generation: refreshGeneration, force: false)
     }
 
     private func isCurrent(_ generation: Int) -> Bool {
         generation == refreshGeneration && !Task.isCancelled
     }
 
-    private func refresh(generation: Int) async {
+    private func refresh(generation: Int, force: Bool = false) async {
         if AppPreferences.forceDemoMode || ProcessInfo.processInfo.arguments.contains("--demo") {
             applyDemoSnapshot()
             return
@@ -429,6 +465,10 @@ final class UsagePoller: ObservableObject {
 
         let openCodeGoAuth = resolveOpenCodeGoAuth()
         openCodeGoConfigured = openCodeGoAuth != nil
+        let qwenCookie = SessionSecrets.get(.qwenCloudCookie)
+        let qwenIsConfigured = FileManager.default.fileExists(atPath: QwenHome.credentialsURL.path)
+            || !(qwenCookie?.isEmpty ?? true)
+        qwenConfigured = qwenIsConfigured
         let chatGPTIsConfigured = hasChatGPTSecrets
         let claudeIsConfigured = claudeConfigured
         let webRetryDue = chatGPTAuthFailedAt.map {
@@ -457,9 +497,14 @@ final class UsagePoller: ObservableObject {
         )
         async let claudeFetch = fetchClaudeIfConfigured(claudeIsConfigured, auth: claudeAuth)
         async let openCodeFetch = fetchOpenCodeGoIfConfigured(openCodeGoAuth)
+        async let qwenFetch = fetchQwenIfConfigured(
+            qwenIsConfigured,
+            cookie: qwenCookie,
+            force: force
+        )
 
-        let (cursorOutcome, chatGPTOutcome, claudeOutcome, openCodeOutcome) =
-            await (cursorFetch, chatGPTFetch, claudeFetch, openCodeFetch)
+        let (cursorOutcome, chatGPTOutcome, claudeOutcome, openCodeOutcome, qwenOutcome) =
+            await (cursorFetch, chatGPTFetch, claudeFetch, openCodeFetch, qwenFetch)
         guard isCurrent(generation) else { return }
 
         var next = snapshot
@@ -513,6 +558,18 @@ final class UsagePoller: ObservableObject {
             openCodeGoConfigured = false
             openCodeGoAutoSource = nil
             next.openCodeGo = ProviderSnapshot(name: "OpenCode Go", status: "", rows: [], fetchedAt: nil, error: nil)
+        }
+
+        if let qwenOutcome {
+            qwenConfigured = true
+            qwenSource = qwenOutcome.snapshot?.status
+            qwenConnected = apply(qwenOutcome, previous: next.qwen, into: &next.qwen)
+            if qwenConnected { markSuccess(.qwen, next.qwen) }
+        } else {
+            qwenConnected = false
+            qwenConfigured = false
+            qwenSource = nil
+            next.qwen = ProviderSnapshot(name: "Qwen", status: "", rows: [], fetchedAt: nil, error: nil)
         }
 
         snapshot = next
@@ -611,6 +668,15 @@ final class UsagePoller: ObservableObject {
     private func fetchOpenCodeGoIfConfigured(_ auth: OpenCodeGoAuth?) async -> ProviderOutcome? {
         guard let auth else { return nil }
         return await ProviderFetcher.openCodeGo(auth: auth.auth)
+    }
+
+    private func fetchQwenIfConfigured(
+        _ configured: Bool,
+        cookie: String?,
+        force: Bool
+    ) async -> ProviderOutcome? {
+        guard configured else { return nil }
+        return await ProviderFetcher.qwen(cookie: cookie, force: force)
     }
 
     private func fetchClaudeIfConfigured(
