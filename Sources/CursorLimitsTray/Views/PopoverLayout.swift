@@ -10,7 +10,8 @@ enum PopoverLayout {
         case 1: return 360
         case 2: return 480
         case 3: return 560
-        default: return 640
+        case 4: return 640
+        default: return 720
         }
     }
 }

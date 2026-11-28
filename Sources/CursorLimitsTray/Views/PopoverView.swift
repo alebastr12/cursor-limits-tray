@@ -6,7 +6,8 @@ struct PopoverView: View {
     @Environment(\.openWindow) private var openWindow
 
     private var anyVisible: Bool {
-        poller.cursorVisible || poller.chatGPTVisible || poller.claudeVisible || poller.openCodeGoVisible
+        poller.cursorVisible || poller.chatGPTVisible || poller.claudeVisible
+            || poller.openCodeGoVisible || poller.qwenVisible
     }
 
     var body: some View {
@@ -55,6 +56,15 @@ struct PopoverView: View {
                             snapshot: poller.snapshot.openCodeGo,
                             connected: poller.openCodeGoConnected,
                             source: poller.openCodeGoAutoSource
+                        )
+                    }
+
+                    if poller.qwenVisible {
+                        ProviderSection(
+                            provider: .qwen,
+                            snapshot: poller.snapshot.qwen,
+                            connected: poller.qwenConnected,
+                            source: poller.qwenSource
                         )
                     }
                 }
@@ -126,7 +136,9 @@ struct PopoverView: View {
         let dates = [
             poller.cursorVisible ? poller.snapshot.cursor.fetchedAt : nil,
             poller.chatGPTVisible ? poller.snapshot.chatGPT.fetchedAt : nil,
-            poller.claudeVisible ? poller.snapshot.claude.fetchedAt : nil
+            poller.claudeVisible ? poller.snapshot.claude.fetchedAt : nil,
+            poller.openCodeGoVisible ? poller.snapshot.openCodeGo.fetchedAt : nil,
+            poller.qwenVisible ? poller.snapshot.qwen.fetchedAt : nil
         ].compactMap { $0 }
         if let t = dates.max() {
             let relative = L10n.relativeDateFormatter.localizedString(for: t, relativeTo: Date())
@@ -167,6 +179,8 @@ private struct ProviderSection: View {
     var source: String?
     var onReconnect: (() -> Void)?
 
+    @ObservedObject private var visibility = MenuBarVisibility.shared
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
@@ -197,6 +211,16 @@ private struct ProviderSection: View {
                     }
                 }
                 Spacer()
+                Toggle(isOn: Binding(
+                    get: { visibility.selection.isProviderVisible(provider) },
+                    set: { visibility.setProvider(provider, visible: $0) }
+                )) {
+                    EmptyView()
+                }
+                .toggleStyle(.checkbox)
+                .controlSize(.mini)
+                .help(L10n.tr("popover.hide_provider"))
+                .accessibilityLabel(L10n.tr("popover.hide_provider"))
                 statusChip
             }
 
@@ -226,7 +250,7 @@ private struct ProviderSection: View {
             }
 
             ForEach(snapshot.rows) { row in
-                LimitRowView(row: row)
+                LimitRowView(row: row, provider: provider)
             }
         }
     }
@@ -256,6 +280,8 @@ private struct ProviderSection: View {
 
 private struct LimitRowView: View {
     let row: LimitRow
+    let provider: MenuBarSegment.Provider
+    @ObservedObject private var visibility = MenuBarVisibility.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -266,6 +292,18 @@ private struct LimitRowView: View {
                 if let remaining = row.remainingLabel {
                     Text(remaining)
                         .font(.subheadline.monospacedDigit().weight(.semibold))
+                }
+                if row.percentUsed != nil {
+                    Toggle(isOn: Binding(
+                        get: { visibility.selection.isRowVisible(provider: provider, rowID: row.id) },
+                        set: { visibility.setRow(provider: provider, rowID: row.id, visible: $0) }
+                    )) {
+                        EmptyView()
+                    }
+                    .toggleStyle(.checkbox)
+                    .controlSize(.mini)
+                    .help(L10n.tr("popover.show_in_menubar"))
+                    .accessibilityLabel(L10n.tr("popover.show_in_menubar"))
                 }
             }
             Text(row.detail)
