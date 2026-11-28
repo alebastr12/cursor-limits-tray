@@ -7,6 +7,7 @@ private enum SettingsProvider {
     case chatGPT
     case claude
     case openCodeGo
+    case qwenCloud
 
     var name: String {
         switch self {
@@ -14,6 +15,7 @@ private enum SettingsProvider {
         case .chatGPT: return "ChatGPT"
         case .claude: return "Claude"
         case .openCodeGo: return "OpenCode Go"
+        case .qwenCloud: return "QwenCloud Token Plan"
         }
     }
 
@@ -24,6 +26,7 @@ private enum SettingsProvider {
         case .chatGPT: poller.forgetChatGPT()
         case .claude: poller.forgetClaude()
         case .openCodeGo: poller.forgetOpenCodeGo()
+        case .qwenCloud: poller.forgetQwenCloud()
         }
     }
 }
@@ -45,6 +48,8 @@ struct SettingsView: View {
     @State private var manualCursorCookie = ""
     @State private var manualClaudeCookie = ""
     @State private var manualOpenCodeKey = ""
+    @State private var manualQwenCloudCookie = ""
+    @State private var showQwenTokenPlan = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
 
@@ -180,6 +185,55 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.red)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+
+                connectionRow(
+                    title: "Qwen",
+                    ok: poller.qwenConnected,
+                    detail: qwenDetail,
+                    onRemove: SessionSecrets.get(.qwenCloudCookie) != nil
+                        ? { requestRemove(.qwenCloud) }
+                        : nil
+                )
+
+                if !poller.qwenConnected, let error = poller.snapshot.qwen.error {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                DisclosureGroup(L10n.tr("settings.qwen_token_plan"), isExpanded: $showQwenTokenPlan) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(L10n.tr("settings.qwen_cookie_hint"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        secretField(L10n.tr("settings.qwen_cookie"), text: $manualQwenCloudCookie)
+
+                        HStack {
+                            Button(L10n.tr("settings.qwen_open_console")) {
+                                if let url = URL(string: "https://home.qwencloud.com/billing/subscription/token-plan-individual") {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            }
+                            Button(L10n.tr("settings.qwen_save_cookie")) {
+                                poller.saveQwenCloudCookie(manualQwenCloudCookie)
+                                statusIsError = false
+                                statusMessage = L10n.tr("settings.qwen_cookie_saved")
+                            }
+                            if SessionSecrets.get(.qwenCloudCookie) != nil {
+                                Button(L10n.tr("settings.qwen_remove_cookie"), role: .destructive) {
+                                    poller.forgetQwenCloud()
+                                    manualQwenCloudCookie = ""
+                                    statusIsError = false
+                                    statusMessage = L10n.tr("settings.qwen_removed")
+                                }
+                            }
+                        }
+                    }
+                    .padding(.top, 4)
                 }
             }
             .padding(14)
@@ -317,6 +371,8 @@ struct SettingsView: View {
                     manualChatCookie = ""
                     manualCursorCookie = ""
                     manualClaudeCookie = ""
+                    manualOpenCodeKey = ""
+                    manualQwenCloudCookie = ""
                     poller.clearStoredSecrets()
                     statusIsError = false
                     statusMessage = L10n.tr("settings.msg_secrets_cleared")
@@ -328,7 +384,7 @@ struct SettingsView: View {
             }
         }
         .padding(20)
-        .frame(width: 500, height: 720)
+        .frame(width: 500, height: 780)
         .alert(
             providerToRemove.map { L10n.tr("settings.remove_title", $0.name) } ?? "",
             isPresented: removalAlertPresented,
@@ -353,6 +409,7 @@ struct SettingsView: View {
                 ?? ""
             manualClaudeCookie = SessionSecrets.get(.claudeSessionCookie) ?? ""
             manualOpenCodeKey = SessionSecrets.get(.openCodeGoAPIKey) ?? ""
+            manualQwenCloudCookie = SessionSecrets.get(.qwenCloudCookie) ?? ""
         }
     }
 
@@ -365,6 +422,17 @@ struct SettingsView: View {
         }
         if poller.openCodeGoConfigured { return L10n.tr("settings.opencode_bad") }
         return L10n.tr("settings.opencode_need")
+    }
+
+    private var qwenDetail: String {
+        if poller.qwenConnected {
+            return poller.qwenSource ?? "Qwen"
+        }
+        if let error = poller.snapshot.qwen.error, !error.isEmpty {
+            return error
+        }
+        if poller.qwenConfigured { return L10n.tr("settings.qwen_bad") }
+        return L10n.tr("settings.qwen_need")
     }
 
     private var chatDetail: String {
@@ -461,6 +529,9 @@ struct SettingsView: View {
         case .openCodeGo:
             manualOpenCodeKey = ""
             statusMessage = L10n.tr("settings.msg_opencode_disconnected")
+        case .qwenCloud:
+            manualQwenCloudCookie = ""
+            statusMessage = L10n.tr("settings.qwen_removed")
         }
         providerToRemove = nil
         StatusItemController.shared.isModalPresented = false
@@ -517,6 +588,11 @@ struct SettingsView: View {
         let o = manualOpenCodeKey.trimmingCharacters(in: .whitespacesAndNewlines)
         if !o.isEmpty {
             poller.saveOpenCodeGoKey(o)
+        }
+
+        let q = manualQwenCloudCookie.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !q.isEmpty {
+            poller.saveQwenCloudCookie(q)
         }
 
         LoginItemBootstrap.prefersOpenAtLogin = openAtLogin
