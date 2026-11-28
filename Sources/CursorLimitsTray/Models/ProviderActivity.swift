@@ -12,6 +12,7 @@ enum ProviderActivity {
         case chatGPT = "chatgpt"
         case claude
         case openCodeGo = "opencodego"
+        case qwen
     }
 
     private static let prefix = "provider.lastSuccess."
@@ -40,8 +41,8 @@ enum ProviderActivity {
         connected: Bool,
         snapshot: ProviderSnapshot
     ) -> Bool {
-        connected
-            || snapshot.rows.contains { $0.percentUsed != nil }
-            || hasSuccess(id)
+        let hasLiveRows = snapshot.rows.contains { $0.percentUsed != nil }
+            || (snapshot.informationalRowsAreLive && !snapshot.rows.isEmpty)
+        return connected || hasLiveRows || hasSuccess(id)
     }
 }

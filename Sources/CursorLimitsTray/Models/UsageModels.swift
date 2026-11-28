@@ -15,6 +15,10 @@ struct ProviderSnapshot: Equatable {
     var rows: [LimitRow]
     var fetchedAt: Date?
     var error: String?
+    /// Rows without a percentage still represent live provider data (Qwen Plus
+    /// plan and local usage). Only providers that set this may count such rows
+    /// as a successful, visible source.
+    var informationalRowsAreLive: Bool = false
 }
 
 struct UsageSnapshot: Equatable {

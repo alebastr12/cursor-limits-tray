@@ -52,6 +52,16 @@ final class ProviderVisibilityTests: XCTestCase {
         )
     }
 
+    func testQwenInformationalRowsAreVisibleAfterFailure() {
+        let plus = ProviderSnapshot(
+            name: "Qwen", status: "", rows: [
+                LimitRow(id: "qwen-plus-plan", title: "План", detail: "", percentUsed: nil,
+                         remainingLabel: "Plus", resetLabel: nil)
+            ],
+            fetchedAt: Date(), error: nil, informationalRowsAreLive: true)
+        XCTAssertTrue(ProviderActivity.isVisible(id: .qwen, connected: false, snapshot: plus))
+    }
+
     func testPlaceholderRowWithoutPercentIsNotEnough() {
         let placeholder = ProviderSnapshot(
             name: "Claude",

@@ -13,6 +13,8 @@ final class UsagePoller: ObservableObject {
     @Published private(set) var chatGPTConnected = false
     @Published private(set) var claudeConnected = false
     @Published private(set) var openCodeGoConnected = false
+    @Published private(set) var qwenConnected = false
+    @Published private(set) var qwenConfigured = false
     /// True when ChatGPT has credentials (app Keychain or recoverable WebKit session),
     /// even if the last fetch failed. Keeps the section visible with its error.
     @Published private(set) var chatGPTConfigured = false
@@ -30,6 +32,7 @@ final class UsagePoller: ObservableObject {
     @Published private(set) var chatGPTSeverity: LimitSeverity = .unknown
     @Published private(set) var claudeSeverity: LimitSeverity = .unknown
     @Published private(set) var openCodeGoSeverity: LimitSeverity = .unknown
+    @Published private(set) var qwenSeverity: LimitSeverity = .unknown
     /// First configured provider whose last refresh failed — drives the tray warning icon.
     @Published private(set) var providerWarning: String?
     /// Number of provider sections currently visible (drives popover/panel height).
@@ -49,6 +52,10 @@ final class UsagePoller: ObservableObject {
 
     var openCodeGoVisible: Bool {
         ProviderActivity.isVisible(id: .openCodeGo, connected: openCodeGoConnected, snapshot: snapshot.openCodeGo)
+    }
+
+    var qwenVisible: Bool {
+        ProviderActivity.isVisible(id: .qwen, connected: qwenConnected, snapshot: snapshot.qwen)
     }
     @Published var chatGPTNeedsFDA = false
     @Published var claudeNeedsFDA = false
@@ -71,6 +78,8 @@ final class UsagePoller: ObservableObject {
         openCodeGoConnected = true
         openCodeGoConfigured = true
         openCodeGoAutoSource = nil
+        qwenConnected = true
+        qwenConfigured = true
         providerWarning = nil
         publishMenuBar()
     }
@@ -287,6 +296,8 @@ final class UsagePoller: ObservableObject {
         openCodeGoConnected = false
         openCodeGoConfigured = false
         openCodeGoAutoDisabled = false
+        qwenConnected = false
+        qwenConfigured = false
         chatGPTAutoSource = nil
         claudeAutoSource = nil
         openCodeGoAutoSource = nil
@@ -505,7 +516,7 @@ final class UsagePoller: ObservableObject {
         }
 
         snapshot = next
-        lastError = [next.cursor.error, next.chatGPT.error, next.claude.error]
+        lastError = [next.cursor.error, next.chatGPT.error, next.claude.error, next.qwen.error]
             .compactMap { $0 }
             .first
         updateProviderWarning()
@@ -520,7 +531,8 @@ final class UsagePoller: ObservableObject {
             ("Cursor", snapshot.cursor),
             ("ChatGPT", snapshot.chatGPT),
             ("Claude", snapshot.claude),
-            ("OpenCode Go", snapshot.openCodeGo)
+            ("OpenCode Go", snapshot.openCodeGo),
+            ("Qwen", snapshot.qwen)
         ]
         let now = Date()
 
@@ -548,21 +560,29 @@ final class UsagePoller: ObservableObject {
     }
 
     private func updateProviderWarning() {
+        let visibility = MenuBarVisibility.shared.selection
         let failed: [String] = [
-            (cursorConfigured && cursorVisible && !cursorConnected) ? "Cursor" : nil,
-            (chatGPTConfigured && chatGPTVisible && !chatGPTConnected) ? "ChatGPT" : nil,
-            (claudeConfigured && claudeVisible && !claudeConnected) ? "Claude" : nil,
-            (openCodeGoConfigured && openCodeGoVisible && !openCodeGoConnected) ? "OpenCode Go" : nil
-        ].compactMap { $0 }
+            (MenuBarSegment.Provider.cursor, cursorConfigured, cursorVisible, cursorConnected),
+            (.chatGPT, chatGPTConfigured, chatGPTVisible, chatGPTConnected),
+            (.claude, claudeConfigured, claudeVisible, claudeConnected),
+            (.openCodeGo, openCodeGoConfigured, openCodeGoVisible, openCodeGoConnected),
+            (.qwen, qwenConfigured, qwenVisible, qwenConnected)
+        ].compactMap { provider, configured, visible, connected in
+            guard configured, visible, !connected,
+                  visibility.isProviderVisible(provider)
+            else { return nil }
+            return provider.accessibilityName
+        }
         providerWarning = failed.first
     }
 
-    private func hasPercentRows(_ snapshot: ProviderSnapshot) -> Bool {
+    private func hasLiveRows(_ snapshot: ProviderSnapshot) -> Bool {
         snapshot.rows.contains { $0.percentUsed != nil }
+            || (snapshot.informationalRowsAreLive && !snapshot.rows.isEmpty)
     }
 
     private func markSuccess(_ id: ProviderActivity.ID, _ snapshot: ProviderSnapshot) {
-        guard hasPercentRows(snapshot) else { return }
+        guard hasLiveRows(snapshot) else { return }
         ProviderActivity.markSuccess(id)
     }
 
@@ -651,15 +671,19 @@ final class UsagePoller: ObservableObject {
             cursorConnected: cursorConnected,
             chatGPTConnected: chatGPTConnected,
             claudeConnected: claudeConnected,
-            openCodeGoConnected: openCodeGoConnected
+            openCodeGoConnected: openCodeGoConnected,
+            qwenConnected: qwenConnected,
+            visibility: MenuBarVisibility.shared.selection
         )
         cursorSeverity = output.cursorSeverity
         chatGPTSeverity = output.chatGPTSeverity
         claudeSeverity = output.claudeSeverity
         openCodeGoSeverity = output.openCodeGoSeverity
+        qwenSeverity = output.qwenSeverity
         menuBarSegments = output.segments
         menuBarText = MenuBarPresenter.plainText(segments: output.segments)
-        visibleProviderCount = [cursorVisible, chatGPTVisible, claudeVisible, openCodeGoVisible].filter { $0 }.count
+        visibleProviderCount = [cursorVisible, chatGPTVisible, claudeVisible, openCodeGoVisible, qwenVisible]
+            .filter { $0 }.count
     }
 
     private func resolveCursorAuth() -> CursorUsageClient.Auth {
