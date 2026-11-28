@@ -23,6 +23,7 @@ final class QwenLocalUsageTests: XCTestCase {
             #"{"type":"assistant","timestamp":"\#(recent)","message":{"usage":{"input_tokens":100,"output_tokens":20,"cache_read_input_tokens":5,"cache_creation_input_tokens":1}}}"#,
             #"{"type":"assistant","timestamp":"\#(old)","message":{"usage":{"input_tokens":999,"output_tokens":999}}}"#,
             #"{"type":"user","timestamp":"\#(recent)","message":{"usage":{"input_tokens":999}}}"#,
+            #"{"type":"assistant","timestamp":"2026-12-05T12:00:00.000Z","message":{"usage":{"input_tokens":777}}}"#,
             "not-json"
         ]
         try lines.joined(separator: "\n").write(

@@ -402,6 +402,8 @@ final class UsagePoller: ObservableObject {
         SessionSecrets.clear(.qwenCloudCookie)
         ProviderActivity.clear(.qwen)
         snapshot.qwen.rows.removeAll { $0.id.hasPrefix("qwen-tp-") }
+        snapshot.qwen.status = snapshot.qwen.rows.isEmpty ? "" : "Qwen Plus"
+        snapshot.qwen.error = nil
         qwenSource = snapshot.qwen.rows.isEmpty ? nil : snapshot.qwen.status
         qwenConnected = !snapshot.qwen.rows.isEmpty
         updateProviderWarning()
@@ -676,7 +678,23 @@ final class UsagePoller: ObservableObject {
         force: Bool
     ) async -> ProviderOutcome? {
         guard configured else { return nil }
-        return await ProviderFetcher.qwen(cookie: cookie, force: force)
+        return await withTaskGroup(of: ProviderOutcome?.self) { group in
+            group.addTask {
+                await ProviderFetcher.qwen(cookie: cookie, force: force)
+            }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                return ProviderOutcome(
+                    snapshot: nil,
+                    message: L10n.tr("error.qwen_plus_network"),
+                    authFailure: false,
+                    source: nil
+                )
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
     }
 
     private func fetchClaudeIfConfigured(

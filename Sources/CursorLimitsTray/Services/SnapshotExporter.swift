@@ -6,7 +6,7 @@ enum SnapshotExporter {
     static func writeDemoMain(to path: String) {
         write(
             view: SnapshotCanvas(snapshot: .demo, showConnectChatGPT: false, showConnectClaude: false),
-            size: NSSize(width: 360, height: 1100),
+            size: NSSize(width: 360, height: 1300),
             to: path
         )
     }
@@ -30,7 +30,7 @@ enum SnapshotExporter {
                 showConnectChatGPT: showConnectG,
                 showConnectClaude: showConnectA
             ),
-            size: NSSize(width: 360, height: 1100),
+            size: NSSize(width: 360, height: 1300),
             to: path
         )
     }

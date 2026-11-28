@@ -42,7 +42,7 @@ final class QwenCloudTests: XCTestCase {
 
     func testLoginPageDetection() {
         XCTAssertTrue(QwenCloudUsageClient.isLoginPage("<script src=\"https://passport.alibabacloud.com/x\"></script>"))
-        XCTAssertTrue(QwenCloudUsageClient.isLoginPage("<body>login password sign in</body>"))
+        XCTAssertTrue(QwenCloudUsageClient.isLoginPage("<form><input type=password> login sign in</form>"))
         XCTAssertFalse(QwenCloudUsageClient.isLoginPage("<html><body>token plan</body></html>"))
     }
 

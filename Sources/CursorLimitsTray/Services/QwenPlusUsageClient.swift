@@ -39,22 +39,22 @@ enum QwenPlusUsageClient {
                 configured: true
             )
         }
+        if !force, let failedAt = cache.transientFailedAt,
+           now.timeIntervalSince(failedAt) < 60 {
+            return QwenPlusResult(
+                rows: [],
+                plan: nil,
+                error: cache.transientError ?? L10n.tr("error.qwen_plus_network"),
+                authFailure: false,
+                configured: true
+            )
+        }
 
         let credentials: QwenCredentials?
         do {
             credentials = try QwenCredentialStore.load(from: credentialsURL)
         } catch {
-            let message = (error as? LocalizedError)?.errorDescription
-                ?? L10n.tr("error.qwen_plus_auth")
-            cache.authFailedAt = now
-            cache.authError = message
-            return QwenPlusResult(
-                rows: [],
-                plan: nil,
-                error: message,
-                authFailure: true,
-                configured: true
-            )
+            return failure(error, cache: cache, now: now)
         }
         guard credentials != nil else {
             return QwenPlusResult(
@@ -70,30 +70,26 @@ enum QwenPlusUsageClient {
         do {
             token = try await QwenCredentialStore.validAccessToken(from: credentialsURL, now: now)
         } catch {
-            let message = (error as? LocalizedError)?.errorDescription
-                ?? L10n.tr("error.qwen_plus_auth")
-            cache.authFailedAt = now
-            cache.authError = message
-            return QwenPlusResult(
-                rows: [],
-                plan: nil,
-                error: message,
-                authFailure: true,
-                configured: true
-            )
+            return failure(error, cache: cache, now: now)
         }
         cache.authFailedAt = nil
+        cache.transientFailedAt = nil
 
         var info = cache.userInfo
+        let userInfoFailedRecently = cache.userInfoFailedAt.map {
+            now.timeIntervalSince($0) < 300
+        } ?? false
         let userInfoFresh = info != nil
             && now.timeIntervalSince(cache.userInfoAt ?? .distantPast) < 6 * 60 * 60
-        if force || !userInfoFresh {
+        if force || (!userInfoFailedRecently && !userInfoFresh) {
             do {
                 info = try await fetchUserInfo(token: token)
                 cache.userInfo = info
                 cache.userInfoAt = now
+                cache.userInfoFailedAt = nil
             } catch {
                 // Keep a cached plan; otherwise show local usage under "Qwen".
+                cache.userInfoFailedAt = now
                 info = cache.userInfo
             }
         }
@@ -157,15 +153,68 @@ enum QwenPlusUsageClient {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(QwenHome.userAgent, forHTTPHeaderField: "User-Agent")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse,
-              http.statusCode == 200,
+        let data: Data
+        let response: HTTPURLResponse
+        do {
+            (data, response) = try await HTTPClient.data(for: request)
+        } catch {
+            throw QwenCredentialError.transport
+        }
+        if response.statusCode == 401 || response.statusCode == 403 {
+            throw QwenCredentialError.refreshRejected
+        }
+        guard response.statusCode == 200,
               let object = try? JSONSerialization.jsonObject(with: data),
               let info = parseUserInfo(object)
         else {
-            throw QwenCredentialError.invalidResponse
+            throw QwenCredentialError.transport
         }
         return info
+    }
+
+    static func resetCacheForTests() {
+        let cache = Cache.shared
+        cache.userInfo = nil
+        cache.userInfoAt = nil
+        cache.userInfoFailedAt = nil
+        cache.tokens = nil
+        cache.tokensAt = nil
+        cache.authFailedAt = nil
+        cache.authError = nil
+        cache.transientFailedAt = nil
+        cache.transientError = nil
+    }
+
+    private static func failure(
+        _ error: Error,
+        cache: Cache,
+        now: Date
+    ) -> QwenPlusResult {
+        let credentialError = error as? QwenCredentialError
+        let isTransient: Bool
+        switch credentialError {
+        case .transport, .lockTimeout:
+            isTransient = true
+        default:
+            isTransient = error is CancellationError
+        }
+        let message = isTransient
+            ? L10n.tr("error.qwen_plus_network")
+            : L10n.tr("error.qwen_plus_auth")
+        if isTransient {
+            cache.transientFailedAt = now
+            cache.transientError = message
+        } else {
+            cache.authFailedAt = now
+            cache.authError = message
+        }
+        return QwenPlusResult(
+            rows: [],
+            plan: nil,
+            error: message,
+            authFailure: !isTransient,
+            configured: true
+        )
     }
 
     private final class Cache {
@@ -173,10 +222,13 @@ enum QwenPlusUsageClient {
         private let lock = NSLock()
         private var _userInfo: QwenPlusUserInfo?
         private var _userInfoAt: Date?
+        private var _userInfoFailedAt: Date?
         private var _tokens: Int?
         private var _tokensAt: Date?
         private var _authFailedAt: Date?
         private var _authError: String?
+        private var _transientFailedAt: Date?
+        private var _transientError: String?
 
         var userInfo: QwenPlusUserInfo? {
             get { locked { _userInfo } }
@@ -185,6 +237,10 @@ enum QwenPlusUsageClient {
         var userInfoAt: Date? {
             get { locked { _userInfoAt } }
             set { locked { _userInfoAt = newValue } }
+        }
+        var userInfoFailedAt: Date? {
+            get { locked { _userInfoFailedAt } }
+            set { locked { _userInfoFailedAt = newValue } }
         }
         var tokens: Int? {
             get { locked { _tokens } }
@@ -201,6 +257,14 @@ enum QwenPlusUsageClient {
         var authError: String? {
             get { locked { _authError } }
             set { locked { _authError = newValue } }
+        }
+        var transientFailedAt: Date? {
+            get { locked { _transientFailedAt } }
+            set { locked { _transientFailedAt = newValue } }
+        }
+        var transientError: String? {
+            get { locked { _transientError } }
+            set { locked { _transientError = newValue } }
         }
 
         private func locked<T>(_ body: () -> T) -> T {

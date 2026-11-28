@@ -28,7 +28,8 @@ enum QwenLocalUsage {
                       object["type"] as? String == "assistant",
                       let timestamp = object["timestamp"] as? String,
                       let date = fractional.date(from: timestamp) ?? plain.date(from: timestamp),
-                      date >= cutoff
+                      date >= cutoff,
+                      date <= now.addingTimeInterval(60)
                 else { continue }
 
                 let usage = (object["message"] as? [String: Any])?["usage"] as? [String: Any]

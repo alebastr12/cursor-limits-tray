@@ -51,6 +51,16 @@ final class QwenUsageClientTests: XCTestCase {
         XCTAssertEqual(snapshot.status, "")
     }
 
+    func testTransientFailureReturnsNilSnapshotToKeepStaleRows() {
+        let plus = QwenPlusResult(
+            rows: [], plan: nil, error: "network", authFailure: false, configured: true
+        )
+        let outcome = QwenUsageClient.outcome(plus: plus, cloud: nil)
+        XCTAssertNil(outcome.snapshot)
+        XCTAssertEqual(outcome.message, "network")
+        XCTAssertFalse(outcome.authFailure)
+    }
+
     func testBothSourcesFailingSetsError() {
         let plus = QwenPlusResult(
             rows: [], plan: nil, error: "auth", authFailure: true, configured: true

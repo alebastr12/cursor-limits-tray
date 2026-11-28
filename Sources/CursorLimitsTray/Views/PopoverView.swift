@@ -220,8 +220,8 @@ private struct ProviderSection: View {
                     }
                     .toggleStyle(.checkbox)
                     .controlSize(.mini)
-                    .help(L10n.tr("popover.hide_provider"))
-                    .accessibilityLabel(L10n.tr("popover.hide_provider"))
+                    .help("\(L10n.tr("popover.hide_provider")): \(snapshot.name)")
+                    .accessibilityLabel("\(L10n.tr("popover.hide_provider")): \(snapshot.name)")
                 }
                 statusChip
             }
@@ -297,15 +297,16 @@ private struct LimitRowView: View {
                 }
                 if row.percentUsed != nil {
                     Toggle(isOn: Binding(
-                        get: { visibility.selection.isRowVisible(provider: provider, rowID: row.id) },
+                        get: { visibility.selection.isRowEnabled(provider: provider, rowID: row.id) },
                         set: { visibility.setRow(provider: provider, rowID: row.id, visible: $0) }
                     )) {
                         EmptyView()
                     }
                     .toggleStyle(.checkbox)
                     .controlSize(.mini)
-                    .help(L10n.tr("popover.show_in_menubar"))
-                    .accessibilityLabel(L10n.tr("popover.show_in_menubar"))
+                    .disabled(!visibility.selection.isProviderVisible(provider))
+                    .help("\(L10n.tr("popover.show_in_menubar")): \(row.title)")
+                    .accessibilityLabel("\(L10n.tr("popover.show_in_menubar")): \(row.title)")
                 }
             }
             Text(row.detail)

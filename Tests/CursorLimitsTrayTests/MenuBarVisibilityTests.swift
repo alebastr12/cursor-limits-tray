@@ -46,6 +46,14 @@ final class MenuBarVisibilityTests: XCTestCase {
         XCTAssertEqual(output.qwenSeverity, .unknown)
     }
 
+    func testRowEnabledIgnoresProviderMaster() {
+        var selection = MenuBarVisibility.Selection.allVisible
+        selection.hiddenProviders.insert("qwen")
+        XCTAssertTrue(selection.isRowEnabled(provider: .qwen, rowID: "qwen-tp-week"))
+        selection.hiddenRows.insert("qwen|qwen-tp-week")
+        XCTAssertFalse(selection.isRowEnabled(provider: .qwen, rowID: "qwen-tp-week"))
+    }
+
     func testSelectionChangesPublish() {
         let defaults = UserDefaults(suiteName: "MenuBarVisibilityTests-\(UUID().uuidString)")!
         let store = MenuBarVisibility(defaults: defaults)

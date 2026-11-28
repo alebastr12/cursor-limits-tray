@@ -99,6 +99,17 @@ final class QwenCredentialTests: XCTestCase {
         XCTAssertEqual(calls.value, 1)
     }
 
+    func testAsyncFileLockTimesOut() async throws {
+        let held = try QwenFileLock.acquire(at: file, timeout: 0.2)
+        defer { held.release() }
+        do {
+            _ = try await QwenFileLock.acquireAsync(at: file, timeout: 0.1)
+            XCTFail("Expected a lock timeout")
+        } catch let error as QwenCredentialError {
+            XCTAssertEqual(error, .lockTimeout)
+        }
+    }
+
     func testFileLockRejectsSecondHolder() throws {
         try QwenFileLock.withLock(at: file, timeout: 1) {
             XCTAssertThrowsError(try QwenFileLock.withLock(at: file, timeout: 0.1) {})

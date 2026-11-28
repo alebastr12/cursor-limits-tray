@@ -5,7 +5,11 @@ enum QwenHome {
     static var directory: URL {
         if let raw = ProcessInfo.processInfo.environment["QWEN_HOME"], !raw.isEmpty {
             let expanded = (raw as NSString).expandingTildeInPath
-            return URL(fileURLWithPath: expanded, isDirectory: true)
+            if expanded.hasPrefix("/") {
+                return URL(fileURLWithPath: expanded, isDirectory: true)
+            }
+            return FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent(expanded, isDirectory: true)
         }
         return FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".qwen", isDirectory: true)

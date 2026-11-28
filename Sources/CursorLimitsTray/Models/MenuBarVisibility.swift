@@ -18,8 +18,12 @@ final class MenuBarVisibility: ObservableObject {
             !hiddenProviders.contains(provider.id)
         }
 
+        func isRowEnabled(provider: MenuBarSegment.Provider, rowID: String) -> Bool {
+            !hiddenRows.contains(Self.rowKey(provider: provider, rowID: rowID))
+        }
+
         func isRowVisible(provider: MenuBarSegment.Provider, rowID: String) -> Bool {
-            isProviderVisible(provider) && !hiddenRows.contains(Self.rowKey(provider: provider, rowID: rowID))
+            isProviderVisible(provider) && isRowEnabled(provider: provider, rowID: rowID)
         }
 
         static func rowKey(provider: MenuBarSegment.Provider, rowID: String) -> String {

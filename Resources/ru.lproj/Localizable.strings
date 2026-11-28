@@ -234,3 +234,4 @@
 "error.qwen_tp_auth" = "Cookie Token Plan истёк — скопируйте новый.";
 "error.qwen_tp_network" = "Не удалось связаться с QwenCloud.";
 "error.qwen_tp_no_windows" = "Token Plan не вернул окна лимитов.";
+"error.qwen_plus_network" = "Не удалось обновить сессию Qwen Code — проверьте сеть.";

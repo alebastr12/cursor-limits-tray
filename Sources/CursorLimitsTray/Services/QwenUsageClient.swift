@@ -25,13 +25,30 @@ enum QwenUsageClient {
         }
 
         let plus = await plusFetch
+        return outcome(plus: plus, cloud: cloud)
+    }
+
+    static func outcome(
+        plus: QwenPlusResult,
+        cloud: QwenCloudUsageClient.Result?
+    ) -> ProviderOutcome {
         let snapshot = combine(plus: plus, cloud: cloud)
         let authFailure = plus.authFailure || (cloud?.authFailure ?? false)
+        if snapshot.rows.isEmpty, let error = snapshot.error {
+            // Return no snapshot so `UsagePoller.apply` keeps the previous rows
+            // and only replaces the status/error.
+            return ProviderOutcome(
+                snapshot: nil,
+                message: error,
+                authFailure: authFailure,
+                source: nil
+            )
+        }
         if snapshot.rows.isEmpty {
             return ProviderOutcome(
                 snapshot: snapshot,
-                message: snapshot.error,
-                authFailure: authFailure,
+                message: nil,
+                authFailure: false,
                 source: nil
             )
         }

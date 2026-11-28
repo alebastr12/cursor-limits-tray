@@ -19,6 +19,10 @@ enum QwenCredentialError: LocalizedError, Equatable {
     case unreadable
     case refreshRejected
     case invalidResponse
+    /// Network/DNS/timeout — transient, never a reason to re-authenticate.
+    case transport
+    /// Another Qwen Code process held the refresh lock for too long.
+    case lockTimeout
 
     var errorDescription: String? {
         switch self {
@@ -26,6 +30,8 @@ enum QwenCredentialError: LocalizedError, Equatable {
         case .unreadable: return "Qwen Code credentials are unreadable."
         case .refreshRejected: return "Qwen Code session expired. Run /auth."
         case .invalidResponse: return "Qwen OAuth returned an invalid response."
+        case .transport: return "Could not reach Qwen OAuth."
+        case .lockTimeout: return "Qwen Code is refreshing its session."
         }
     }
 }
@@ -70,7 +76,7 @@ enum QwenCredentialStore {
             return initial.accessToken
         }
 
-        let lock = try QwenFileLock.acquire(at: url, timeout: 35)
+        let lock = try await QwenFileLock.acquireAsync(at: url, timeout: 5)
         defer { lock.release() }
 
         guard let latest = try load(from: url) else { throw QwenCredentialError.missing }
@@ -83,8 +89,10 @@ enum QwenCredentialStore {
             response = try await refresh(latest.refreshToken)
         } catch let error as QwenCredentialError {
             throw error
+        } catch is CancellationError {
+            throw QwenCredentialError.lockTimeout
         } catch {
-            throw QwenCredentialError.refreshRejected
+            throw QwenCredentialError.transport
         }
 
         do {
@@ -149,28 +157,39 @@ enum QwenCredentialStore {
         let temporary = directory.appendingPathComponent(
             ".\(url.lastPathComponent).tmp-\(UUID().uuidString)"
         )
-        guard FileManager.default.createFile(
-            atPath: temporary.path,
-            contents: data,
-            attributes: [.posixPermissions: 0o600]
-        ) else {
-            throw QwenCredentialError.unreadable
-        }
 
-        let fd = open(temporary.path, O_WRONLY)
-        if fd >= 0 {
-            fsync(fd)
-            close(fd)
+        // O_EXCL + mode 0600: the token is never briefly world-readable.
+        let fd = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+        guard fd >= 0 else { throw QwenCredentialError.unreadable }
+        var writeFailed = false
+        data.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            var offset = 0
+            while offset < raw.count {
+                let written = write(fd, base.advanced(by: offset), raw.count - offset)
+                if written <= 0 {
+                    writeFailed = true
+                    return
+                }
+                offset += written
+            }
+        }
+        fsync(fd)
+        close(fd)
+        guard !writeFailed else {
+            try? FileManager.default.removeItem(at: temporary)
+            throw QwenCredentialError.unreadable
         }
 
         guard rename(temporary.path, url.path) == 0 else {
             try? FileManager.default.removeItem(at: temporary)
             throw QwenCredentialError.unreadable
         }
-        try? FileManager.default.setAttributes(
-            [.posixPermissions: 0o600],
-            ofItemAtPath: url.path
-        )
+        let directoryFD = open(directory.path, O_RDONLY)
+        if directoryFD >= 0 {
+            fsync(directoryFD)
+            close(directoryFD)
+        }
     }
 }
 
@@ -188,18 +207,53 @@ struct QwenFileLock {
                 try manager.createDirectory(at: lockURL, withIntermediateDirectories: false)
                 return QwenFileLock(url: lockURL)
             } catch {
-                if let attributes = try? manager.attributesOfItem(atPath: lockURL.path),
-                   let modified = attributes[.modificationDate] as? Date,
-                   Date().timeIntervalSince(modified) > 60 {
-                    try? manager.removeItem(at: lockURL)
-                    continue
+                guard Self.isAlreadyExists(error) else {
+                    throw QwenCredentialError.unreadable
                 }
+                if Self.removeIfStale(lockURL, manager: manager) { continue }
                 if Date() >= deadline {
-                    throw QwenCredentialError.refreshRejected
+                    throw QwenCredentialError.lockTimeout
                 }
                 Thread.sleep(forTimeInterval: 0.1)
             }
         }
+    }
+
+    static func acquireAsync(at file: URL, timeout: TimeInterval) async throws -> QwenFileLock {
+        let lockURL = file.appendingPathExtension("lock")
+        let manager = FileManager.default
+        let deadline = Date().addingTimeInterval(timeout)
+
+        while true {
+            do {
+                try manager.createDirectory(at: lockURL, withIntermediateDirectories: false)
+                return QwenFileLock(url: lockURL)
+            } catch {
+                guard Self.isAlreadyExists(error) else {
+                    throw QwenCredentialError.unreadable
+                }
+                if Self.removeIfStale(lockURL, manager: manager) { continue }
+                if Date() >= deadline {
+                    throw QwenCredentialError.lockTimeout
+                }
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
+        }
+    }
+
+    private static func isAlreadyExists(_ error: Error) -> Bool {
+        let ns = error as NSError
+        return (ns.domain == NSCocoaErrorDomain && ns.code == NSFileWriteFileExistsError)
+            || (ns.domain == NSPOSIXErrorDomain && ns.code == EEXIST)
+    }
+
+    private static func removeIfStale(_ lockURL: URL, manager: FileManager) -> Bool {
+        guard let attributes = try? manager.attributesOfItem(atPath: lockURL.path),
+              let modified = attributes[.modificationDate] as? Date,
+              Date().timeIntervalSince(modified) > 60
+        else { return false }
+        try? manager.removeItem(at: lockURL)
+        return true
     }
 
     func release() {
@@ -233,15 +287,28 @@ enum QwenOAuth {
             ("refresh_token", refreshToken)
         ])
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
+        let data: Data
+        let response: HTTPURLResponse
+        do {
+            (data, response) = try await HTTPClient.data(for: request)
+        } catch {
+            throw QwenCredentialError.transport
+        }
+
+        if (500...599).contains(response.statusCode) {
+            throw QwenCredentialError.transport
+        }
+        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        if (400...499).contains(response.statusCode) {
+            let code = (object?["error"] as? String)?.lowercased() ?? ""
+            if code == "invalid_grant" || code == "invalid_token"
+                || response.statusCode == 401 || response.statusCode == 403 {
+                throw QwenCredentialError.refreshRejected
+            }
             throw QwenCredentialError.invalidResponse
         }
-        if http.statusCode == 400 || http.statusCode == 401 || http.statusCode == 403 {
-            throw QwenCredentialError.refreshRejected
-        }
-        guard (200..<300).contains(http.statusCode),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard (200..<300).contains(response.statusCode),
+              let object,
               let access = object["access_token"] as? String,
               !access.isEmpty
         else {

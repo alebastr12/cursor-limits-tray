@@ -1,0 +1,59 @@
+import XCTest
+@testable import CursorLimitsTray
+
+final class QwenCloudAuthTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockURLProtocol.self]
+        HTTPClient.sessionOverride = URLSession(configuration: config)
+    }
+
+    override func tearDown() {
+        HTTPClient.sessionOverride = nil
+        MockURLProtocol.handler = nil
+        super.tearDown()
+    }
+
+    func testLoginPageIsAuthFailure() async {
+        MockURLProtocol.handler = { _ in
+            (200, Data("<script src=\"https://passport.alibabacloud.com/x\"></script>".utf8))
+        }
+        let result = await QwenCloudUsageClient.fetch(cookie: "a=b")
+        XCTAssertTrue(result.authFailure)
+        XCTAssertEqual(result.error, L10n.tr("error.qwen_tp_auth"))
+    }
+
+    func testUnauthorizedIsAuthFailure() async {
+        MockURLProtocol.handler = { _ in (401, Data()) }
+        let result = await QwenCloudUsageClient.fetch(cookie: "a=b")
+        XCTAssertTrue(result.authFailure)
+    }
+
+    func testNestedNotLoggedInIsAuthFailure() async throws {
+        MockURLProtocol.handler = { request in
+            if request.url?.path.contains("billing") == true {
+                return (200, Data("<script>window.secToken=\"abc\"</script>".utf8))
+            }
+            let nested = #"{"success":false,"errorCode":"NOT_LOGIN"}"#
+            let body: [String: Any] = ["data": ["DataV2": ["data": nested]]]
+            return (200, try! JSONSerialization.data(withJSONObject: body))
+        }
+        let result = await QwenCloudUsageClient.fetch(cookie: "a=b")
+        XCTAssertTrue(result.authFailure)
+        XCTAssertNotEqual(result.error, L10n.tr("error.qwen_tp_no_windows"))
+    }
+
+    func testNetworkFailureIsNotAuthFailure() async {
+        MockURLProtocol.handler = { _ in (500, Data()) }
+        let result = await QwenCloudUsageClient.fetch(cookie: "a=b")
+        XCTAssertFalse(result.authFailure)
+        XCTAssertEqual(result.error, L10n.tr("error.qwen_tp_network"))
+    }
+
+    func testEmptyCookieIsAuthFailure() async {
+        let result = await QwenCloudUsageClient.fetch(cookie: "   ")
+        XCTAssertTrue(result.authFailure)
+        XCTAssertEqual(result.error, L10n.tr("error.qwen_tp_auth"))
+    }
+}

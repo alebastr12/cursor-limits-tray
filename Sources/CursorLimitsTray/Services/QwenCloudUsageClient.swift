@@ -68,6 +68,13 @@ enum QwenCloudUsageClient {
             return Result(rows: [], plan: nil, error: L10n.tr("error.qwen_tp_auth"), authFailure: true)
         } catch QwenCloudError.invalidCredentials {
             return Result(rows: [], plan: nil, error: L10n.tr("error.qwen_tp_auth"), authFailure: true)
+        } catch QwenCloudError.network {
+            return Result(
+                rows: [],
+                plan: nil,
+                error: L10n.tr("error.qwen_tp_network"),
+                authFailure: false
+            )
         } catch {
             return Result(
                 rows: [],
@@ -160,7 +167,9 @@ enum QwenCloudUsageClient {
             || lowered.contains("signin.aliyun.com")
             || lowered.contains("account.alibabacloud.com/login")
             || lowered.contains("login.qwencloud.com")
-            || (lowered.contains("login") && lowered.contains("password") && lowered.contains("sign in"))
+            || (lowered.contains("<input")
+                && lowered.contains("password")
+                && (lowered.contains("sign in") || lowered.contains("login")))
     }
 
     static func formEncode(_ pairs: [(String, String)]) -> Data {
@@ -181,21 +190,44 @@ enum QwenCloudUsageClient {
             forHTTPHeaderField: "Accept"
         )
 
-        if let (data, response) = try? await URLSession.shared.data(for: dashboardRequest),
-           let http = response as? HTTPURLResponse,
-           http.statusCode == 200,
-           let html = String(data: data, encoding: .utf8) {
-            if isLoginPage(html) { throw QwenCloudError.loginRequired }
-            if let token = secToken(fromHTML: html) { return token }
+        var networkFailure = false
+        do {
+            let (data, http) = try await HTTPClient.data(for: dashboardRequest)
+            if http.statusCode == 401 || http.statusCode == 403 {
+                throw QwenCloudError.invalidCredentials
+            }
+            if http.statusCode == 200,
+               let html = String(data: data, encoding: .utf8) {
+                if isLoginPage(html) { throw QwenCloudError.loginRequired }
+                if let token = secToken(fromHTML: html) { return token }
+            } else if (500...599).contains(http.statusCode) {
+                networkFailure = true
+            }
+        } catch let error as QwenCloudError {
+            throw error
+        } catch {
+            networkFailure = true
         }
 
         if let token = cookieValue(named: "sec_token", in: cookie), !token.isEmpty {
             return token
         }
 
-        if let token = try await userInfoToken(cookie: cookie) {
-            return token
+        do {
+            if let token = try await userInfoToken(cookie: cookie) {
+                return token
+            }
+        } catch let error as QwenCloudError {
+            if case .network = error {
+                networkFailure = true
+            } else {
+                throw error
+            }
+        } catch {
+            networkFailure = true
         }
+
+        if networkFailure { throw QwenCloudError.network }
         throw QwenCloudError.loginRequired
     }
 
@@ -207,11 +239,21 @@ enum QwenCloudUsageClient {
         request.setValue(cookie, forHTTPHeaderField: "Cookie")
         request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
 
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse,
-              http.statusCode == 200,
+        let data: Data
+        let http: HTTPURLResponse
+        do {
+            (data, http) = try await HTTPClient.data(for: request)
+        } catch {
+            throw QwenCloudError.network
+        }
+        if http.statusCode == 401 || http.statusCode == 403 {
+            throw QwenCloudError.invalidCredentials
+        }
+        guard http.statusCode == 200,
               let object = try? JSONSerialization.jsonObject(with: data)
-        else { return nil }
+        else {
+            throw QwenCloudError.network
+        }
 
         var flat: [String: Any] = [:]
         flatten(object, into: &flat)
@@ -286,32 +328,52 @@ enum QwenCloudUsageClient {
             ("params", paramsJSON)
         ])
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw QwenCloudError.requestFailed
+        let data: Data
+        let http: HTTPURLResponse
+        do {
+            (data, http) = try await HTTPClient.data(for: request)
+        } catch {
+            throw QwenCloudError.network
         }
         if http.statusCode == 401 || http.statusCode == 403 {
             throw QwenCloudError.invalidCredentials
+        }
+        if (500...599).contains(http.statusCode) {
+            throw QwenCloudError.network
         }
         guard http.statusCode == 200,
               let object = try? JSONSerialization.jsonObject(with: data)
         else { throw QwenCloudError.requestFailed }
 
+        if isNotLoggedIn(object) { throw QwenCloudError.loginRequired }
+
         if let root = object as? [String: Any] {
             if let success = root["success"] as? Bool, !success {
                 let code = (root["errorCode"] as? String)
                     ?? ((root["data"] as? [String: Any])?["errorCode"] as? String)
-                if code == "NOT_LOGIN" { throw QwenCloudError.loginRequired }
                 throw QwenCloudError.apiError(code ?? "unknown")
             }
             if let dataObject = root["data"] as? [String: Any],
                let success = dataObject["success"] as? Bool, !success {
                 let code = dataObject["errorCode"] as? String
-                if code == "NOT_LOGIN" { throw QwenCloudError.loginRequired }
                 throw QwenCloudError.apiError(code ?? "unknown")
             }
         }
         return object
+    }
+
+    static func isNotLoggedIn(_ object: Any) -> Bool {
+        var flat: [String: Any] = [:]
+        flatten(object, into: &flat)
+        if let success = flat["success"] as? Bool, !success {
+            let code = (flat["errorcode"] as? String)
+                ?? (flat["code"] as? String)
+                ?? ""
+            if code.uppercased().contains("NOT_LOGIN") { return true }
+        }
+        return flat.values.contains {
+            ($0 as? String)?.uppercased().contains("NOT_LOGIN") == true
+        }
     }
 
     // MARK: - Helpers
@@ -323,6 +385,8 @@ enum QwenCloudUsageClient {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return value
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
     }
 
     private static func cookieValue(named name: String, in header: String) -> String? {
@@ -382,6 +446,7 @@ enum QwenCloudUsageClient {
         case loginRequired
         case invalidCredentials
         case requestFailed
+        case network
         case apiError(String)
     }
 }

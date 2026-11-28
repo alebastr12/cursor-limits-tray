@@ -234,3 +234,4 @@
 "error.qwen_tp_auth" = "Token Plan Cookie expired — copy a fresh Cookie.";
 "error.qwen_tp_network" = "Couldn’t reach QwenCloud.";
 "error.qwen_tp_no_windows" = "Token Plan returned no usage windows.";
+"error.qwen_plus_network" = "Couldn’t refresh the Qwen Code session — check the network.";
