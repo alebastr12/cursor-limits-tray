@@ -22,6 +22,13 @@ struct UsageSnapshot: Equatable {
     var chatGPT: ProviderSnapshot
     var claude: ProviderSnapshot
     var openCodeGo: ProviderSnapshot
+    var qwen: ProviderSnapshot = ProviderSnapshot(
+        name: "Qwen",
+        status: "—",
+        rows: [],
+        fetchedAt: nil,
+        error: nil
+    )
     var isDemo: Bool
 
     static let empty = UsageSnapshot(
@@ -136,6 +143,38 @@ struct UsageSnapshot: Equatable {
                     )
                 ],
                 fetchedAt: now, error: nil
+            ),
+            qwen: ProviderSnapshot(
+                name: "Qwen",
+                status: "Qwen Plus · demo",
+                rows: [
+                    LimitRow(
+                        id: "qwen-plus-plan",
+                        title: L10n.tr("limit.qwen_plan"),
+                        detail: "Qwen Code",
+                        percentUsed: nil,
+                        remainingLabel: "Plus",
+                        resetLabel: nil
+                    ),
+                    LimitRow(
+                        id: "qwen-plus-week",
+                        title: L10n.tr("limit.qwen_week_tokens"),
+                        detail: L10n.tr("limit.qwen_rolling_7d"),
+                        percentUsed: nil,
+                        remainingLabel: "61.8M",
+                        resetLabel: nil
+                    ),
+                    LimitRow(
+                        id: "qwen-tp-week",
+                        title: L10n.tr("limit.week"),
+                        detail: "Token Plan",
+                        percentUsed: 7,
+                        remainingLabel: L10n.remainingPercent(93),
+                        resetLabel: nil
+                    )
+                ],
+                fetchedAt: now,
+                error: nil
             ),
             isDemo: true
         )

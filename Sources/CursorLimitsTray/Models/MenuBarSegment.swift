@@ -7,6 +7,18 @@ struct MenuBarSegment: Equatable {
         case chatGPT
         case claude
         case openCodeGo
+        case qwen
+
+        /// Stable key for persisted menu-bar visibility.
+        var id: String {
+            switch self {
+            case .cursor: return "cursor"
+            case .chatGPT: return "chatgpt"
+            case .claude: return "claude"
+            case .openCodeGo: return "opencodego"
+            case .qwen: return "qwen"
+            }
+        }
 
         /// Template PNG in Resources/MenuBarProviders (not SF Symbol).
         var resourceName: String {
@@ -15,6 +27,7 @@ struct MenuBarSegment: Equatable {
             case .chatGPT: return "ProviderChatGPT"
             case .claude: return "ProviderClaude"
             case .openCodeGo: return "ProviderOpenCode"
+            case .qwen: return "ProviderQwen"
             }
         }
 
@@ -22,6 +35,7 @@ struct MenuBarSegment: Equatable {
         var fallbackSymbolName: String? {
             switch self {
             case .openCodeGo: return "chevron.left.forwardslash.chevron.right"
+            case .qwen: return "sparkles"
             default: return nil
             }
         }
@@ -32,6 +46,7 @@ struct MenuBarSegment: Equatable {
             case .chatGPT: return "ChatGPT"
             case .claude: return "Claude"
             case .openCodeGo: return "OpenCode Go"
+            case .qwen: return "Qwen"
             }
         }
     }

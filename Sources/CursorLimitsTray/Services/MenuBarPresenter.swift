@@ -9,6 +9,7 @@ enum MenuBarPresenter {
         var chatGPTSeverity: LimitSeverity
         var claudeSeverity: LimitSeverity
         var openCodeGoSeverity: LimitSeverity
+        var qwenSeverity: LimitSeverity
     }
 
     static func make(
@@ -16,13 +17,15 @@ enum MenuBarPresenter {
         cursorConnected: Bool,
         chatGPTConnected: Bool,
         claudeConnected: Bool,
-        openCodeGoConnected: Bool
+        openCodeGoConnected: Bool,
+        qwenConnected: Bool = false,
+        visibility: MenuBarVisibility.Selection = .allVisible
     ) -> Output {
         var segments: [MenuBarSegment] = []
 
         func append(_ provider: MenuBarSegment.Provider, _ providerSnapshot: ProviderSnapshot, isConnected: Bool) -> LimitSeverity {
-            guard isConnected else { return .unknown }
-            let meters = remainingMeters(from: providerSnapshot)
+            guard isConnected, visibility.isProviderVisible(provider) else { return .unknown }
+            let meters = remainingMeters(from: providerSnapshot, provider: provider, visibility: visibility)
             for meter in meters {
                 segments.append(MenuBarSegment(
                     provider: provider,
@@ -38,13 +41,15 @@ enum MenuBarPresenter {
         let chatGPT = append(.chatGPT, snapshot.chatGPT, isConnected: chatGPTConnected)
         let claude = append(.claude, snapshot.claude, isConnected: claudeConnected)
         let openCodeGo = append(.openCodeGo, snapshot.openCodeGo, isConnected: openCodeGoConnected)
+        let qwen = append(.qwen, snapshot.qwen, isConnected: qwenConnected)
 
         return Output(
             segments: segments,
             cursorSeverity: cursor,
             chatGPTSeverity: chatGPT,
             claudeSeverity: claude,
-            openCodeGoSeverity: openCodeGo
+            openCodeGoSeverity: openCodeGo,
+            qwenSeverity: qwen
         )
     }
 
@@ -141,10 +146,16 @@ enum MenuBarPresenter {
         return parts.joined(separator: " · ")
     }
 
-    /// Every row with a usable % — remaining allowance (100 − used), clamped.
-    private static func remainingMeters(from provider: ProviderSnapshot) -> [(title: String, remaining: Double)] {
+    /// Every visible row with a usable % — remaining allowance (100 − used), clamped.
+    private static func remainingMeters(
+        from provider: ProviderSnapshot,
+        provider providerID: MenuBarSegment.Provider,
+        visibility: MenuBarVisibility.Selection
+    ) -> [(title: String, remaining: Double)] {
         provider.rows.compactMap { row in
-            guard let used = row.percentUsed else { return nil }
+            guard let used = row.percentUsed,
+                  visibility.isRowVisible(provider: providerID, rowID: row.id)
+            else { return nil }
             return (row.title, max(0, min(100, 100 - used)))
         }
     }
