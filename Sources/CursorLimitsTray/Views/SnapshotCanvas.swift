@@ -89,7 +89,7 @@ struct SnapshotCanvas: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
         }
-        .frame(width: 360, height: 1300)
+        .frame(width: 360, height: 1500)
         .background(
             LinearGradient(
                 colors: [
