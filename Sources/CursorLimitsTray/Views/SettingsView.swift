@@ -461,7 +461,7 @@ struct SettingsView: View {
         qwenWebStatusIsError = false
         qwenWebNeedsFDA = false
         Task { @MainActor in
-            let result = await QwenWebSession.connectChromium()
+            let result = await QwenWebSession.connectBrowser()
             applyQwenWebResult(result)
         }
     }

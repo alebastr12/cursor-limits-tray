@@ -63,6 +63,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let printTooltipOnly = args.contains("--print-tooltip")
         let probeChatGPT = args.contains("--probe-chatgpt")
 
+        if args.contains("--probe-safari-cookies") {
+            let path = NSHomeDirectory() + "/Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies"
+            do {
+                let data = try Data(contentsOf: URL(fileURLWithPath: path))
+                let all = try SafariCookieReader.parse(data)
+                let qwen = all.filter { $0.domain.contains("qwen") }
+                let b = [UInt8](data)
+                print("bytes=\(data.count) magic=\(String(bytes: b.prefix(4), encoding: .utf8) ?? "?") pageCount=\(b.count >= 8 ? (Int(b[4])<<24 | Int(b[5])<<16 | Int(b[6])<<8 | Int(b[7])) : -1)")
+                let pc = Int(b[4])<<24 | Int(b[5])<<16 | Int(b[6])<<8 | Int(b[7])
+                let ps = 8 + 4 * pc
+                if ps + 12 <= b.count {
+                    let size = Int(b[8])<<24 | Int(b[9])<<16 | Int(b[10])<<8 | Int(b[11])
+                    let hdr = Int(b[ps]) | Int(b[ps+1])<<8 | Int(b[ps+2])<<16 | Int(b[ps+3])<<24
+                    let cnt = Int(b[ps+4]) | Int(b[ps+5])<<8 | Int(b[ps+6])<<16 | Int(b[ps+7])<<24
+                    let off = Int(b[ps+8]) | Int(b[ps+9])<<8 | Int(b[ps+10])<<16 | Int(b[ps+11])<<24
+                    print("firstPage size=\(size) header=\(String(hdr, radix:16)) count=\(cnt) cookieOffset=\(off)")
+                    print("pageHex=\(b[ps..<min(ps+72,b.count)].map { String(format: "%02x", $0) }.joined())")
+                }
+                print("all=\(all.count) qwen=\(qwen.count) domains=\(Set(qwen.map(\.domain)).sorted())")
+            } catch {
+                print("error=\(error)")
+            }
+            fflush(stdout)
+            NSApp.terminate(nil)
+            return
+        }
+
+        if args.contains("--probe-qwen-safari") {
+            Task { @MainActor in
+                let value = await QwenWebSession.connectSafari()
+                let usage = value.usage.map {
+                    "remaining=\($0.remainingPercent) reset=\($0.resetAt?.timeIntervalSince1970 ?? 0) type=\($0.memberType ?? "?")"
+                } ?? "nil"
+                print("usage=\(usage)\nerror=\(value.error ?? "nil") auth=\(value.authFailure) fda=\(value.needsFullDiskAccess) source=\(AppPreferences.qwenWebSource.rawValue)")
+                fflush(stdout)
+                NSApp.terminate(nil)
+            }
+            return
+        }
+
         if args.contains("--probe-qwen") || args.contains("--probe-qwen-cached") {
             Task { @MainActor in
                 let result: String

@@ -20,7 +20,7 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 - ChatGPT: если web-сессия истекла — локальный fallback на вход Codex CLI (источник виден в попапе)
 - OpenCode Go — лимиты 5ч / неделя / месяц из локального входа OpenCode или Go API key
 - Qwen Plus — план, локальные токены Qwen Code и **реальный недельный лимит** при подключённой веб-сессии
-- Qwen web session — импорт сессии `chat.qwen.ai` из Chrome/Brave/Arc/Edge (один раз Full Disk Access + Chrome Safe Storage) или Cookie вручную
+- Qwen web session — импорт сессии `chat.qwen.ai` из Safari или Chrome/Brave/Arc/Edge (один раз Full Disk Access; Chrome ещё и Chrome Safe Storage) или Cookie вручную
 - QwenCloud Token Plan — лимиты 5ч / неделя / месяц по Cookie из консоли (без Keychain)
 - Чекбоксы в попапе: какие лимиты и провайдеры показывать в строке меню
 - Опциональные уведомления о низком остатке (≤15%, не чаще раза в 12 часов)
@@ -35,7 +35,7 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 - В попапе появились чекбоксы: скрыть отдельный лимит или всего провайдера из строки меню.
 - Обновление OAuth-сессии Qwen Code использует тот же lock и атомарную запись, что и CLI, поэтому вход в Qwen Code не ломается.
 - Настройки: подключение Qwen, поле Cookie для Token Plan и удаление Cookie.
-- Тесты: **100**.
+- Тесты: **101**.
 
 ## Что нового в 0.2.33
 

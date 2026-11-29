@@ -154,7 +154,7 @@ uses only the stored cookies. Cookies are stored as JSON in the existing
 old one. The weekly row is `qwen-web-week`, has a percentage, a reset label and
 a menu-bar checkbox. A hidden WKWebView was prototyped and rejected: chat.qwen.ai
 is slow/flaky when hidden, while the direct API is ~2 s and deterministic.
-Safari cookie import is not implemented yet; manual Cookie is the fallback.
+Safari cookies are parsed from `Cookies.binarycookies` (FDA required); manual Cookie remains the fallback.
 
 ## QwenCloud Token Plan
 

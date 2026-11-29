@@ -3,6 +3,7 @@ import Foundation
 enum QwenWebSource: String, CaseIterable {
     case off
     case chromium
+    case safari
     case manual
 }
 

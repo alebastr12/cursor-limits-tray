@@ -237,8 +237,8 @@
 "error.qwen_plus_network" = "Не удалось обновить сессию Qwen Code — проверьте сеть.";
 
 "settings.qwen_web" = "Веб-сессия Qwen";
-"settings.qwen_web_hint" = "Подключите один раз, чтобы читать недельный лимит с chat.qwen.ai. Chrome/Brave/Arc/Edge попросят Full Disk Access и Chrome Safe Storage. После этого браузер можно закрыть.";
-"settings.qwen_web_connect" = "Подключить через Chrome";
+"settings.qwen_web_hint" = "Подключите один раз, чтобы читать недельный лимит с chat.qwen.ai. Safari или Chrome/Brave/Arc/Edge попросят Full Disk Access; Chrome ещё и Chrome Safe Storage. После этого браузер можно закрыть.";
+"settings.qwen_web_connect" = "Подключить Qwen";
 "settings.qwen_web_cookie" = "Заголовок Cookie (запасной вариант)";
 "settings.qwen_web_save_cookie" = "Использовать Cookie";
 "settings.qwen_web_disconnect" = "Отключить веб-сессию";

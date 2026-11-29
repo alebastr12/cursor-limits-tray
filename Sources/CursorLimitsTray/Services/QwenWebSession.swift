@@ -32,17 +32,10 @@ enum QwenWebSession {
     }
 
     static func connectChromium() async -> QwenWebResult {
-        let imported: QwenBrowserCookies.Imported
         do {
-            imported = try QwenBrowserCookies.chromium()
+            return await connect(imported: try QwenBrowserCookies.chromium())
         } catch QwenBrowserCookies.ImportError.permissionDenied {
-            return QwenWebResult(
-                usage: nil,
-                error: L10n.tr("settings.qwen_web_fda"),
-                authFailure: false,
-                configured: false,
-                needsFullDiskAccess: true
-            )
+            return fdaResult()
         } catch {
             return QwenWebResult(
                 usage: nil,
@@ -51,7 +44,42 @@ enum QwenWebSession {
                 configured: false
             )
         }
+    }
 
+    static func connectSafari() async -> QwenWebResult {
+        do {
+            return await connect(imported: try QwenBrowserCookies.safari())
+        } catch QwenBrowserCookies.ImportError.permissionDenied {
+            return fdaResult()
+        } catch {
+            return QwenWebResult(
+                usage: nil,
+                error: error.localizedDescription,
+                authFailure: false,
+                configured: false
+            )
+        }
+    }
+
+    static func connectBrowser() async -> QwenWebResult {
+        let chrome = await connectChromium()
+        if chrome.usage != nil || chrome.needsFullDiskAccess { return chrome }
+        let safari = await connectSafari()
+        if safari.usage != nil || safari.needsFullDiskAccess { return safari }
+        return safari.error != nil ? safari : chrome
+    }
+
+    private static func fdaResult() -> QwenWebResult {
+        QwenWebResult(
+            usage: nil,
+            error: L10n.tr("settings.qwen_web_fda"),
+            authFailure: false,
+            configured: false,
+            needsFullDiskAccess: true
+        )
+    }
+
+    private static func connect(imported: QwenBrowserCookies.Imported) async -> QwenWebResult {
         let result = await QwenWebApi.fetch(cookies: imported.cookies)
         guard result.usage != nil else {
             return QwenWebResult(
@@ -62,7 +90,7 @@ enum QwenWebSession {
             )
         }
         store(result.cookies.isEmpty ? imported.cookies : result.cookies)
-        AppPreferences.qwenWebSource = .chromium
+        AppPreferences.qwenWebSource = imported.source == "Safari" ? .safari : .chromium
         Cache.shared.adopt(result.usage)
         NotificationCenter.default.post(name: .qwenWebUsageDidUpdate, object: nil)
         return QwenWebResult(

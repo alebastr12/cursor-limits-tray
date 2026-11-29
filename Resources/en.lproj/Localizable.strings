@@ -237,8 +237,8 @@
 "error.qwen_plus_network" = "Couldn’t refresh the Qwen Code session — check the network.";
 
 "settings.qwen_web" = "Qwen web session";
-"settings.qwen_web_hint" = "Connect once to read the weekly limit from chat.qwen.ai. Chrome/Brave/Arc/Edge will ask for Full Disk Access and Chrome Safe Storage. The browser can stay closed afterwards.";
-"settings.qwen_web_connect" = "Connect via Chrome";
+"settings.qwen_web_hint" = "Connect once to read the weekly limit from chat.qwen.ai. Safari or Chrome/Brave/Arc/Edge will ask for Full Disk Access; Chrome also asks for Chrome Safe Storage. The browser can stay closed afterwards.";
+"settings.qwen_web_connect" = "Connect Qwen";
 "settings.qwen_web_cookie" = "Cookie header (fallback)";
 "settings.qwen_web_save_cookie" = "Use Cookie";
 "settings.qwen_web_disconnect" = "Disconnect web session";

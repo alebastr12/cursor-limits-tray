@@ -194,6 +194,20 @@ enum QwenBrowserCookies {
     }
 }
 
+extension QwenBrowserCookies {
+    static func safari() throws -> Imported {
+        do {
+            let cookies = try SafariCookieReader.cookies()
+            guard !cookies.isEmpty else { throw ImportError.noCookies }
+            return Imported(cookies: cookies, source: "Safari")
+        } catch SafariCookieReader.ReadError.permissionDenied {
+            throw ImportError.permissionDenied
+        } catch {
+            throw ImportError.noCookies
+        }
+    }
+}
+
 @MainActor
 enum QwenWebProbe {
     static func run() async -> String {
