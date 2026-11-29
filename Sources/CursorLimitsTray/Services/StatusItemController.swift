@@ -437,7 +437,7 @@ final class StatusItemController: NSObject {
         label.font = .systemFont(ofSize: 11)
         label.textColor = .labelColor
         label.lineBreakMode = .byWordWrapping
-        label.maximumNumberOfLines = 24
+        label.maximumNumberOfLines = 0
         label.isSelectable = false
         root.addSubview(label)
 

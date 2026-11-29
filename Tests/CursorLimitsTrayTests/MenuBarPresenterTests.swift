@@ -127,6 +127,15 @@ final class MenuBarPresenterTests: XCTestCase {
         XCTAssertNotEqual(headerColor, lineColor)
     }
 
+    func testAttributedTooltipIncludesQwen() {
+        let segments = [
+            MenuBarSegment(provider: .cursor, remainingPercent: 79, severity: .ok, kindLabel: "5h"),
+            MenuBarSegment(provider: .qwen, remainingPercent: 48, severity: .ok, kindLabel: "week")
+        ]
+        let text = MenuBarPresenter.tooltipAttributed(segments: segments).string
+        XCTAssertTrue(text.contains("Qwen"), text)
+    }
+
     func testAttributedTooltipIncludesWarning() {
         let segments = [
             MenuBarSegment(provider: .cursor, remainingPercent: 79, severity: .ok, kindLabel: "5h")
