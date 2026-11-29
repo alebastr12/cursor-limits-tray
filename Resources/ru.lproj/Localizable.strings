@@ -235,3 +235,19 @@
 "error.qwen_tp_network" = "Не удалось связаться с QwenCloud.";
 "error.qwen_tp_no_windows" = "Token Plan не вернул окна лимитов.";
 "error.qwen_plus_network" = "Не удалось обновить сессию Qwen Code — проверьте сеть.";
+
+"settings.qwen_web" = "Веб-сессия Qwen";
+"settings.qwen_web_hint" = "Подключите один раз, чтобы читать недельный лимит с chat.qwen.ai. Chrome/Brave/Arc/Edge попросят Full Disk Access и Chrome Safe Storage. После этого браузер можно закрыть.";
+"settings.qwen_web_connect" = "Подключить через Chrome";
+"settings.qwen_web_cookie" = "Заголовок Cookie (запасной вариант)";
+"settings.qwen_web_save_cookie" = "Использовать Cookie";
+"settings.qwen_web_disconnect" = "Отключить веб-сессию";
+"settings.qwen_web_connecting" = "Подключаю…";
+"settings.qwen_web_connected" = "Подключено · осталось %d%%";
+"settings.qwen_web_failed" = "Не удалось подключить";
+"settings.qwen_web_no_cookies" = "Cookie Qwen не найдены. Войдите в chat.qwen.ai в Chrome.";
+"settings.qwen_web_fda" = "Для чтения cookies браузера нужен Full Disk Access.";
+"settings.qwen_web_source" = "веб-сеанс";
+"limit.qwen_web" = "Qwen Plus · веб-сеанс";
+"error.qwen_web_login" = "Веб-сессия Qwen истекла — подключите Qwen заново.";
+"error.qwen_web_network" = "Не удалось прочитать веб-сессию Qwen.";

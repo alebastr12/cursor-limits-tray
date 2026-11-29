@@ -128,6 +128,7 @@ final class UsagePoller: ObservableObject {
                 }
             }
             .store(in: &cancellables)
+
     }
 
     deinit {
@@ -396,6 +397,20 @@ final class UsagePoller: ObservableObject {
         refreshNow()
     }
 
+    /// Remove the imported Qwen web session. Qwen Code credentials and the
+    /// Token Plan Cookie are left untouched.
+    func forgetQwenWeb() {
+        QwenWebSession.clear()
+        snapshot.qwen.rows.removeAll { $0.id == "qwen-web-week" }
+        snapshot.qwen.status = snapshot.qwen.rows.isEmpty ? "" : "Qwen Plus"
+        snapshot.qwen.error = nil
+        qwenSource = snapshot.qwen.rows.isEmpty ? nil : snapshot.qwen.status
+        qwenConnected = !snapshot.qwen.rows.isEmpty
+        updateProviderWarning()
+        publishMenuBar()
+        refreshNow()
+    }
+
     /// Remove the Token Plan Cookie. Qwen Plus credentials belong to Qwen Code
     /// and are left untouched.
     func forgetQwenCloud() {
@@ -468,8 +483,10 @@ final class UsagePoller: ObservableObject {
         let openCodeGoAuth = resolveOpenCodeGoAuth()
         openCodeGoConfigured = openCodeGoAuth != nil
         let qwenCookie = SessionSecrets.get(.qwenCloudCookie)
+        let qwenWebSource = AppPreferences.qwenWebSource
         let qwenIsConfigured = FileManager.default.fileExists(atPath: QwenHome.credentialsURL.path)
             || !(qwenCookie?.isEmpty ?? true)
+            || qwenWebSource != .off
         qwenConfigured = qwenIsConfigured
         let chatGPTIsConfigured = hasChatGPTSecrets
         let claudeIsConfigured = claudeConfigured
@@ -502,6 +519,7 @@ final class UsagePoller: ObservableObject {
         async let qwenFetch = fetchQwenIfConfigured(
             qwenIsConfigured,
             cookie: qwenCookie,
+            webSource: qwenWebSource,
             force: force
         )
 
@@ -675,12 +693,17 @@ final class UsagePoller: ObservableObject {
     private func fetchQwenIfConfigured(
         _ configured: Bool,
         cookie: String?,
+        webSource: QwenWebSource,
         force: Bool
     ) async -> ProviderOutcome? {
         guard configured else { return nil }
         return await withTaskGroup(of: ProviderOutcome?.self) { group in
             group.addTask {
-                await ProviderFetcher.qwen(cookie: cookie, force: force)
+                await ProviderFetcher.qwen(
+                    cookie: cookie,
+                    webSource: webSource,
+                    force: force
+                )
             }
             group.addTask {
                 try? await Task.sleep(nanoseconds: 8_000_000_000)

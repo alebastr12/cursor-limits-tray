@@ -31,6 +31,7 @@ So the two sources give different things and must be presented honestly.
 
 - Inventing a Qwen Plus percentage. There is no total to divide by.
 - Browser-cookie auto-import for QwenCloud. The user pastes a Cookie header.
+- AppleScript/browser-bridge access to a running browser. Rejected as a product flow.
 - Team Token Plan credit pools. Only the Individual/Solo usage API.
 - Changing the low-balance notification thresholds.
 - Releasing without explicit confirmation.
@@ -64,6 +65,7 @@ Qwen row ids:
 | `qwen-tp-5h` | Token Plan | `limit.window_5h` | yes |
 | `qwen-tp-week` | Token Plan | `limit.week` | yes |
 | `qwen-tp-month` | Token Plan | `limit.month` | yes |
+| `qwen-web-week` | Qwen web | `limit.week` | yes |
 
 Status line joins available sources, e.g. `Qwen Plus · Token Plan Lite`.
 `snapshot.error` is set only when no source produced rows; a failing source is
@@ -130,6 +132,29 @@ offer “disconnect”: the file belongs to Qwen Code. A failed refresh or useri
 call is negatively cached for 5 minutes, so a broken login is not retried (and
 does not re-enter the 35 s lock) on every 45 s poll. Manual Refresh clears the
 negative cache.
+
+## Qwen web weekly limit (0.2.34 addendum)
+
+Qwen Plus *does* expose a weekly limit on `chat.qwen.ai/settings/usage-billing`.
+The page uses a web session (not the Qwen Code OAuth token):
+
+- `GET https://auth.qwen.ai/api/v2/auths/refresh` with the browser cookies and
+  headers `Origin: https://chat.qwen.ai`, `Referer: https://chat.qwen.ai/`,
+  `x-request-origin: https://chat.qwen.ai`, `Version: 0.3.54`, `source: web`,
+  `X-Request-Id`, `Timezone`.
+- `GET https://sg-entitlement.qwen.com/api/entitlement/agent/usage` with
+  `Authorization: Bearer <access_token>`; the response contains
+  `remainingPercent` and `resetAt` (epoch ms).
+
+Product flow: “Подключить Qwen” imports cookies from Chromium
+(Chrome/Brave/Arc/Edge) or a manual `Cookie` header. The app needs Full Disk
+Access for the browser data and one Chrome Safe Storage unlock; normal polling
+uses only the stored cookies. Cookies are stored as JSON in the existing
+`0600` secret file; the rotated `refresh_token` from the response replaces the
+old one. The weekly row is `qwen-web-week`, has a percentage, a reset label and
+a menu-bar checkbox. A hidden WKWebView was prototyped and rejected: chat.qwen.ai
+is slow/flaky when hidden, while the direct API is ~2 s and deterministic.
+Safari cookie import is not implemented yet; manual Cookie is the fallback.
 
 ## QwenCloud Token Plan
 

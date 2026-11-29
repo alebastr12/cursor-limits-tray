@@ -51,6 +51,21 @@ final class QwenUsageClientTests: XCTestCase {
         XCTAssertEqual(snapshot.status, "")
     }
 
+    func testWebWeeklyRowIsIncluded() {
+        let plus = QwenPlusResult(
+            rows: QwenPlusUsageClient.rows(plan: "Plus", tokens: 1_000_000),
+            plan: "Plus", error: nil, authFailure: false, configured: true
+        )
+        let web = QwenWebResult(
+            usage: QwenWebUsage(remainingPercent: 18, resetAt: Date(), memberType: "plus"),
+            error: nil, authFailure: false, configured: true
+        )
+        let snapshot = QwenUsageClient.combine(plus: plus, cloud: nil, web: web)
+        XCTAssertTrue(snapshot.rows.contains { $0.id == "qwen-web-week" })
+        XCTAssertTrue(snapshot.status.contains(L10n.tr("settings.qwen_web_source")))
+        XCTAssertNil(snapshot.error)
+    }
+
     func testTransientFailureReturnsNilSnapshotToKeepStaleRows() {
         let plus = QwenPlusResult(
             rows: [], plan: nil, error: "network", authFailure: false, configured: true

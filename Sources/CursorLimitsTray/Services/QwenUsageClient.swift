@@ -5,9 +5,26 @@ enum QwenUsageClient {
     static func fetch(
         cookie: String?,
         force: Bool = false,
+        webSource: QwenWebSource = .off,
         now: Date = Date()
     ) async -> ProviderOutcome {
         async let plusFetch = QwenPlusUsageClient.fetch(now: now, force: force)
+        var cachedWeb = await MainActor.run {
+            QwenWebSession.cachedResult(source: webSource, now: now)
+        }
+        if webSource != .off, cachedWeb.usage == nil {
+            // First poll after launch: the direct API is ~2 s. Do it inline so
+            // the weekly row is present immediately, then use the cache.
+            await QwenWebSession.refreshIfNeeded(source: webSource, force: true, now: now)
+            cachedWeb = await MainActor.run {
+                QwenWebSession.cachedResult(source: webSource, now: now)
+            }
+        }
+        Task { @MainActor in
+            if QwenWebSession.needsRefresh(source: webSource, force: force, now: now) {
+                await QwenWebSession.refreshIfNeeded(source: webSource, force: force, now: now)
+            }
+        }
 
         var cloud: QwenCloudUsageClient.Result?
         if let cookie, !cookie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -25,15 +42,16 @@ enum QwenUsageClient {
         }
 
         let plus = await plusFetch
-        return outcome(plus: plus, cloud: cloud)
+        return outcome(plus: plus, cloud: cloud, web: cachedWeb)
     }
 
     static func outcome(
         plus: QwenPlusResult,
-        cloud: QwenCloudUsageClient.Result?
+        cloud: QwenCloudUsageClient.Result?,
+        web: QwenWebResult? = nil
     ) -> ProviderOutcome {
-        let snapshot = combine(plus: plus, cloud: cloud)
-        let authFailure = plus.authFailure || (cloud?.authFailure ?? false)
+        let snapshot = combine(plus: plus, cloud: cloud, web: web)
+        let authFailure = plus.authFailure || (cloud?.authFailure ?? false) || (web?.authFailure ?? false)
         if snapshot.rows.isEmpty, let error = snapshot.error {
             // Return no snapshot so `UsagePoller.apply` keeps the previous rows
             // and only replaces the status/error.
@@ -57,21 +75,29 @@ enum QwenUsageClient {
 
     static func combine(
         plus: QwenPlusResult,
-        cloud: QwenCloudUsageClient.Result?
+        cloud: QwenCloudUsageClient.Result?,
+        web: QwenWebResult? = nil
     ) -> ProviderSnapshot {
-        let rows = plus.rows + (cloud?.rows ?? [])
+        let webRow = web?.usage.map(QwenWebUsageParser.row)
+        let rows = plus.rows + (webRow.map { [$0] } ?? []) + (cloud?.rows ?? [])
         var parts: [String] = []
 
         if plus.configured || !plus.rows.isEmpty {
             parts.append(plus.plan.map { "Qwen \($0)" } ?? "Qwen")
         }
+        if web?.usage != nil {
+            parts.append(L10n.tr("settings.qwen_web_source"))
+        }
         if let cloud, !cloud.rows.isEmpty || cloud.plan != nil || cloud.error != nil {
             parts.append(cloud.plan.map { "Token Plan \($0)" } ?? "Token Plan")
         }
         if let error = plus.error { parts.append(error) }
+        if let error = web?.error { parts.append(error) }
         if let error = cloud?.error { parts.append(error) }
 
-        let error: String? = rows.isEmpty ? (plus.error ?? cloud?.error) : nil
+        let error: String? = rows.isEmpty
+            ? (plus.error ?? web?.error ?? cloud?.error)
+            : nil
         return ProviderSnapshot(
             name: "Qwen",
             status: parts.joined(separator: " · "),

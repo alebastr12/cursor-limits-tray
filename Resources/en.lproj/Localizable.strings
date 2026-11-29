@@ -235,3 +235,19 @@
 "error.qwen_tp_network" = "Couldn’t reach QwenCloud.";
 "error.qwen_tp_no_windows" = "Token Plan returned no usage windows.";
 "error.qwen_plus_network" = "Couldn’t refresh the Qwen Code session — check the network.";
+
+"settings.qwen_web" = "Qwen web session";
+"settings.qwen_web_hint" = "Connect once to read the weekly limit from chat.qwen.ai. Chrome/Brave/Arc/Edge will ask for Full Disk Access and Chrome Safe Storage. The browser can stay closed afterwards.";
+"settings.qwen_web_connect" = "Connect via Chrome";
+"settings.qwen_web_cookie" = "Cookie header (fallback)";
+"settings.qwen_web_save_cookie" = "Use Cookie";
+"settings.qwen_web_disconnect" = "Disconnect web session";
+"settings.qwen_web_connecting" = "Connecting…";
+"settings.qwen_web_connected" = "Connected · %d%% left";
+"settings.qwen_web_failed" = "Could not connect";
+"settings.qwen_web_no_cookies" = "No Qwen cookies found. Sign in to chat.qwen.ai in Chrome.";
+"settings.qwen_web_fda" = "Full Disk Access is required to read browser cookies.";
+"settings.qwen_web_source" = "web session";
+"limit.qwen_web" = "Qwen Plus · web session";
+"error.qwen_web_login" = "Qwen web session expired — reconnect Qwen.";
+"error.qwen_web_network" = "Couldn’t read the Qwen web session.";

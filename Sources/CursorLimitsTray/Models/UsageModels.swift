@@ -169,6 +169,14 @@ struct UsageSnapshot: Equatable {
                         resetLabel: nil
                     ),
                     LimitRow(
+                        id: "qwen-web-week",
+                        title: L10n.tr("limit.week"),
+                        detail: L10n.tr("limit.qwen_web"),
+                        percentUsed: 33,
+                        remainingLabel: L10n.remainingPercent(67),
+                        resetLabel: L10n.resetLabel(relativeTo: weeklyReset, now: now)
+                    ),
+                    LimitRow(
                         id: "qwen-tp-week",
                         title: L10n.tr("limit.week"),
                         detail: "Token Plan",
@@ -191,6 +199,7 @@ enum AppPreferences {
     static let lowBalanceNotificationsKey = "lowBalanceNotifications"
     static let autoUpdateKey = "autoUpdateEnabled"
     static let lastUpdateCheckKey = "lastUpdateCheck"
+    static let qwenWebSourceKey = "qwen.web.source"
 
     static var pollIntervalSeconds: Double {
         get {
@@ -224,5 +233,15 @@ enum AppPreferences {
     static var lastUpdateCheck: Date? {
         get { UserDefaults.standard.object(forKey: lastUpdateCheckKey) as? Date }
         set { UserDefaults.standard.set(newValue, forKey: lastUpdateCheckKey) }
+    }
+
+    static var qwenWebSource: QwenWebSource {
+        get {
+            guard let raw = UserDefaults.standard.string(forKey: qwenWebSourceKey),
+                  let source = QwenWebSource(rawValue: raw)
+            else { return .off }
+            return source
+        }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: qwenWebSourceKey) }
     }
 }

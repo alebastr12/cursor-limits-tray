@@ -136,6 +136,6 @@ enum SessionSecrets {
 
 extension KeychainStore.Account: CaseIterable {
     static var allCases: [KeychainStore.Account] {
-        [.cursorSessionCookie, .cursorBearerOverride, .chatGPTSessionCookie, .chatGPTBearerOverride, .claudeSessionCookie, .claudeBearerOverride, .openCodeGoAPIKey, .qwenCloudCookie]
+        [.cursorSessionCookie, .cursorBearerOverride, .chatGPTSessionCookie, .chatGPTBearerOverride, .claudeSessionCookie, .claudeBearerOverride, .openCodeGoAPIKey, .qwenCloudCookie, .qwenWebCookies]
     }
 }

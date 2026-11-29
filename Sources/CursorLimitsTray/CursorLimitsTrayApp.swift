@@ -63,6 +63,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let printTooltipOnly = args.contains("--print-tooltip")
         let probeChatGPT = args.contains("--probe-chatgpt")
 
+        if args.contains("--probe-qwen") || args.contains("--probe-qwen-cached") {
+            Task { @MainActor in
+                let result: String
+                if args.contains("--probe-qwen-cached") {
+                    let value = await QwenWebSession.fetch(
+                        source: AppPreferences.qwenWebSource,
+                        force: true
+                    )
+                    let usage = value.usage.map {
+                        "remaining=\($0.remainingPercent) reset=\($0.resetAt?.timeIntervalSince1970 ?? 0) type=\($0.memberType ?? "?")"
+                    } ?? "nil"
+                    result = "usage=\(usage)\nerror=\(value.error ?? "nil") auth=\(value.authFailure) source=\(AppPreferences.qwenWebSource.rawValue)"
+                } else {
+                    result = await QwenWebProbe.run()
+                }
+                print(result)
+                fflush(stdout)
+                NSApp.terminate(nil)
+            }
+            return
+        }
+
         // Install live menu-bar item unless we're only doing offline snapshot / tooltip probe.
         if snapshotPath == nil && settingsPath == nil && !printTooltipOnly && !probeChatGPT {
             StatusItemController.shared.install(poller: poller)

@@ -17,6 +17,14 @@ enum SnapshotExporter {
         _ = await poller.autoConnectChatGPTIfNeeded()
         _ = await poller.autoConnectClaudeIfNeeded()
         await poller.refresh()
+        if AppPreferences.qwenWebSource != .off {
+            await QwenWebSession.refreshIfNeeded(
+                source: AppPreferences.qwenWebSource,
+                force: true
+            )
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            await poller.refresh()
+        }
         var snap = poller.snapshot
         let showConnectG = snap.chatGPT.rows.isEmpty
         let showConnectA = snap.claude.rows.isEmpty

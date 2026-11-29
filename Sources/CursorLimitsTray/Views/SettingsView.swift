@@ -49,6 +49,10 @@ struct SettingsView: View {
     @State private var manualClaudeCookie = ""
     @State private var manualOpenCodeKey = ""
     @State private var manualQwenCloudCookie = ""
+    @State private var manualQwenWebCookie = ""
+    @State private var qwenWebStatus: String?
+    @State private var qwenWebStatusIsError = false
+    @State private var qwenWebNeedsFDA = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
 
@@ -206,6 +210,38 @@ struct SettingsView: View {
             .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
 
             Form {
+                Section(L10n.tr("settings.qwen_web")) {
+                    Text(qwenWebStatus ?? L10n.tr("settings.qwen_web_hint"))
+                        .font(.caption)
+                        .foregroundStyle(qwenWebStatusIsError ? .red : .secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Button(L10n.tr("settings.qwen_web_connect")) {
+                        connectQwenWeb()
+                    }
+
+                    if qwenWebNeedsFDA {
+                        Button(L10n.tr("settings.open_fda")) {
+                            poller.openFullDiskAccessSettings()
+                        }
+                    }
+
+                    secretField(L10n.tr("settings.qwen_web_cookie"), text: $manualQwenWebCookie)
+                    Button(L10n.tr("settings.qwen_web_save_cookie")) {
+                        connectQwenWebManual()
+                    }
+
+                    if AppPreferences.qwenWebSource != .off {
+                        Button(L10n.tr("settings.qwen_web_disconnect"), role: .destructive) {
+                            poller.forgetQwenWeb()
+                            manualQwenWebCookie = ""
+                            qwenWebStatus = nil
+                            qwenWebStatusIsError = false
+                            qwenWebNeedsFDA = false
+                        }
+                    }
+                }
+
                 Section(L10n.tr("settings.qwen_token_plan")) {
                     Text(L10n.tr("settings.qwen_cookie_hint"))
                         .font(.caption)
@@ -418,6 +454,45 @@ struct SettingsView: View {
         }
         if poller.openCodeGoConfigured { return L10n.tr("settings.opencode_bad") }
         return L10n.tr("settings.opencode_need")
+    }
+
+    private func connectQwenWeb() {
+        qwenWebStatus = L10n.tr("settings.qwen_web_connecting")
+        qwenWebStatusIsError = false
+        qwenWebNeedsFDA = false
+        Task { @MainActor in
+            let result = await QwenWebSession.connectChromium()
+            applyQwenWebResult(result)
+        }
+    }
+
+    private func connectQwenWebManual() {
+        let cookie = manualQwenWebCookie.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cookie.isEmpty else {
+            qwenWebStatus = L10n.tr("settings.qwen_web_no_cookies")
+            qwenWebStatusIsError = true
+            return
+        }
+        qwenWebStatus = L10n.tr("settings.qwen_web_connecting")
+        qwenWebStatusIsError = false
+        qwenWebNeedsFDA = false
+        Task { @MainActor in
+            let result = await QwenWebSession.connectManual(cookie)
+            applyQwenWebResult(result)
+        }
+    }
+
+    private func applyQwenWebResult(_ result: QwenWebResult) {
+        if let usage = result.usage {
+            qwenWebStatus = L10n.tr("settings.qwen_web_connected", Int(usage.remainingPercent.rounded()))
+            qwenWebStatusIsError = false
+            qwenWebNeedsFDA = false
+            poller.refreshNow()
+            return
+        }
+        qwenWebStatus = result.error ?? L10n.tr("settings.qwen_web_failed")
+        qwenWebStatusIsError = true
+        qwenWebNeedsFDA = result.needsFullDiskAccess
     }
 
     private var qwenDetail: String {
