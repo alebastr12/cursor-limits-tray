@@ -26,6 +26,13 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 - Опциональные уведомления о низком остатке (≤15%, не чаще раза в 12 часов)
 - Автообновление из GitHub Releases (можно отключить в Настройках)
 
+## Что нового в 0.2.35
+
+- **Qwen Plus: реальный недельный лимит** через веб-сессию `chat.qwen.ai` — импорт из Safari или Chrome/Brave/Arc/Edge, либо Cookie вручную.
+- Родная иконка Qwen в меню-баре и попапе.
+- Подсказка при наведении больше не обрезается на 24 строках — Qwen виден при пяти провайдерах.
+- Тесты: **102**.
+
 ## Что нового в 0.2.34
 
 > 0.2.34 собрана локально; публичный релиз — после проверки.
@@ -152,9 +159,9 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 
 ## Установка
 
-### DMG (рекомендуется) — v0.2.33
+### DMG (рекомендуется) — v0.2.35
 
-1. Скачайте [**TrayAILimits-0.2.33.dmg**](https://github.com/alebastr12/cursor-limits-tray/releases/download/v0.2.33/TrayAILimits-0.2.33.dmg) или откройте [последний релиз](https://github.com/alebastr12/cursor-limits-tray/releases/latest).
+1. Скачайте [**TrayAILimits-0.2.35.dmg**](https://github.com/alebastr12/cursor-limits-tray/releases/download/v0.2.35/TrayAILimits-0.2.35.dmg) или откройте [последний релиз](https://github.com/alebastr12/cursor-limits-tray/releases/latest).
 2. Перетащите `TrayAILimits.app` в **Программы** (в Finder отображается как **Tray AI limits**).
 3. Первый запуск: правый клик → **Открыть** (приложение не нотаризовано, Gatekeeper спросит подтверждение).
 4. Старую `CursorLimitsTray.app` можно удалить из Программ.
@@ -168,12 +175,12 @@ git clone https://github.com/alebastr12/cursor-limits-tray.git
 cd cursor-limits-tray
 ./Scripts/setup-signing.sh                  # один раз: identity TrayAILimits Dev
 export CODESIGN_IDENTITY="TrayAILimits Dev"
-./Scripts/package-dmg.sh 0.2.33
-./Scripts/package-release.sh 0.2.33
-open dist/TrayAILimits-0.2.33.dmg
+./Scripts/package-dmg.sh 0.2.35
+./Scripts/package-release.sh 0.2.35
+open dist/TrayAILimits-0.2.35.dmg
 ```
 
-Артефакты релиза: `dist/TrayAILimits-0.2.33.dmg`, `dist/TrayAILimits-0.2.33.zip` и стабильные копии `TrayAILimits-macOS.zip`.
+Артефакты релиза: `dist/TrayAILimits-0.2.35.dmg`, `dist/TrayAILimits-0.2.35.zip` и стабильные копии `TrayAILimits-macOS.zip`.
 
 Нужны Xcode Command Line Tools / Swift toolchain.
 
@@ -315,7 +322,7 @@ Qwen web session без вывода токенов:
 ## Релизы
 
 Все версии и DMG: **[Releases](https://github.com/alebastr12/cursor-limits-tray/releases)**  
-Актуальный: [v0.2.33](https://github.com/alebastr12/cursor-limits-tray/releases/tag/v0.2.33)
+Актуальный: [v0.2.35](https://github.com/alebastr12/cursor-limits-tray/releases/tag/v0.2.35)
 
 ## Лицензия
 
