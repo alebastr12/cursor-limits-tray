@@ -55,7 +55,8 @@ final class UsagePoller: ObservableObject {
     }
 
     var qwenVisible: Bool {
-        ProviderActivity.isVisible(id: .qwen, connected: qwenConnected, snapshot: snapshot.qwen)
+        !AppPreferences.qwenDisabled
+            && ProviderActivity.isVisible(id: .qwen, connected: qwenConnected, snapshot: snapshot.qwen)
     }
     @Published var chatGPTNeedsFDA = false
     @Published var claudeNeedsFDA = false
@@ -391,9 +392,26 @@ final class UsagePoller: ObservableObject {
     func saveQwenCloudCookie(_ cookie: String) {
         let trimmed = cookie.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        AppPreferences.qwenDisabled = false
         SessionSecrets.set(trimmed, account: .qwenCloudCookie)
         qwenConfigured = true
         connectionNote = L10n.tr("settings.qwen_cookie_saved")
+        refreshNow()
+    }
+
+    /// Hide Qwen entirely. Qwen Code credentials are external and left alone;
+    /// the web session and Token Plan Cookie are cleared from this app.
+    func forgetQwen() {
+        QwenWebSession.clear()
+        SessionSecrets.clear(.qwenCloudCookie)
+        ProviderActivity.clear(.qwen)
+        AppPreferences.qwenDisabled = true
+        qwenConnected = false
+        qwenConfigured = false
+        qwenSource = nil
+        snapshot.qwen = ProviderSnapshot(name: "Qwen", status: "", rows: [], fetchedAt: nil, error: nil)
+        updateProviderWarning()
+        publishMenuBar()
         refreshNow()
     }
 
@@ -484,9 +502,10 @@ final class UsagePoller: ObservableObject {
         openCodeGoConfigured = openCodeGoAuth != nil
         let qwenCookie = SessionSecrets.get(.qwenCloudCookie)
         let qwenWebSource = AppPreferences.qwenWebSource
-        let qwenIsConfigured = FileManager.default.fileExists(atPath: QwenHome.credentialsURL.path)
-            || !(qwenCookie?.isEmpty ?? true)
-            || qwenWebSource != .off
+        let qwenIsConfigured = !AppPreferences.qwenDisabled
+            && (FileManager.default.fileExists(atPath: QwenHome.credentialsURL.path)
+                || !(qwenCookie?.isEmpty ?? true)
+                || qwenWebSource != .off)
         qwenConfigured = qwenIsConfigured
         let chatGPTIsConfigured = hasChatGPTSecrets
         let claudeIsConfigured = claudeConfigured

@@ -251,3 +251,6 @@
 "limit.qwen_web" = "Qwen Plus · веб-сеанс";
 "error.qwen_web_login" = "Веб-сессия Qwen истекла — подключите Qwen заново.";
 "error.qwen_web_network" = "Не удалось прочитать веб-сессию Qwen.";
+"settings.qwen_disabled" = "Отключён";
+"settings.msg_qwen_disconnected" = "Qwen убран из приложения. Вход в Qwen Code не тронут.";
+"settings.qwen_enable" = "Включить Qwen снова";

@@ -200,6 +200,7 @@ enum AppPreferences {
     static let autoUpdateKey = "autoUpdateEnabled"
     static let lastUpdateCheckKey = "lastUpdateCheck"
     static let qwenWebSourceKey = "qwen.web.source"
+    static let qwenDisabledKey = "qwen.disabled"
 
     static var pollIntervalSeconds: Double {
         get {
@@ -233,6 +234,11 @@ enum AppPreferences {
     static var lastUpdateCheck: Date? {
         get { UserDefaults.standard.object(forKey: lastUpdateCheckKey) as? Date }
         set { UserDefaults.standard.set(newValue, forKey: lastUpdateCheckKey) }
+    }
+
+    static var qwenDisabled: Bool {
+        get { UserDefaults.standard.bool(forKey: qwenDisabledKey) }
+        set { UserDefaults.standard.set(newValue, forKey: qwenDisabledKey) }
     }
 
     static var qwenWebSource: QwenWebSource {

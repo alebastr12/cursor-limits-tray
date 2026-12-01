@@ -251,3 +251,6 @@
 "limit.qwen_web" = "Qwen Plus · web session";
 "error.qwen_web_login" = "Qwen web session expired — reconnect Qwen.";
 "error.qwen_web_network" = "Couldn’t read the Qwen web session.";
+"settings.qwen_disabled" = "Disabled";
+"settings.msg_qwen_disconnected" = "Qwen removed from the app. Qwen Code login is untouched.";
+"settings.qwen_enable" = "Enable Qwen again";

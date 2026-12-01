@@ -360,27 +360,28 @@ final class StatusItemController: NSObject {
         guard let tipLabel, let attributed = tipAttributed else { return }
 
         let maxWidth: CGFloat = 280
-        let textBounds = attributed.boundingRect(
-            with: NSSize(width: maxWidth, height: 10_000),
-            options: [.usesLineFragmentOrigin, .usesFontLeading]
-        )
-        // Leave a little vertical slack: NSTextField's last line descender can
-        // sit a few points below boundingRect, which used to clip the final
-        // provider's percentage line (Qwen when it was last).
-        let labelSize = NSSize(width: ceil(textBounds.width), height: ceil(textBounds.height) + 10)
         let padding = NSSize(width: 20, height: 16)
+
+        // Let NSTextField compute its own height at the target width. A
+        // boundingRect calculation can be a line short for wrapped attributed
+        // text, which clipped the final provider (Qwen) to its header only.
+        tipLabel.attributedStringValue = attributed
+        tipLabel.preferredMaxLayoutWidth = maxWidth
+        tipLabel.frame = NSRect(x: 0, y: 0, width: maxWidth, height: 0)
+        tipLabel.sizeToFit()
+        let labelWidth = min(maxWidth, ceil(tipLabel.frame.width))
+        let labelHeight = ceil(tipLabel.frame.height) + 20
         let size = NSSize(
-            width: max(140, min(320, labelSize.width + padding.width)),
-            height: max(28, labelSize.height + padding.height)
+            width: max(140, min(320, labelWidth + padding.width)),
+            height: max(28, labelHeight + padding.height)
         )
 
-        tipLabel.attributedStringValue = attributed
         tip.setContentSize(size)
         tipLabel.frame = NSRect(
             x: padding.width / 2,
             y: padding.height / 2,
             width: size.width - padding.width,
-            height: labelSize.height
+            height: labelHeight
         )
 
         var anchor: NSRect?

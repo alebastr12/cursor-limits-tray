@@ -7,6 +7,7 @@ private enum SettingsProvider {
     case chatGPT
     case claude
     case openCodeGo
+    case qwen
     case qwenCloud
 
     var name: String {
@@ -15,6 +16,7 @@ private enum SettingsProvider {
         case .chatGPT: return "ChatGPT"
         case .claude: return "Claude"
         case .openCodeGo: return "OpenCode Go"
+        case .qwen: return "Qwen"
         case .qwenCloud: return "QwenCloud Token Plan"
         }
     }
@@ -26,6 +28,7 @@ private enum SettingsProvider {
         case .chatGPT: poller.forgetChatGPT()
         case .claude: poller.forgetClaude()
         case .openCodeGo: poller.forgetOpenCodeGo()
+        case .qwen: poller.forgetQwen()
         case .qwenCloud: poller.forgetQwenCloud()
         }
     }
@@ -190,20 +193,20 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                connectionRow(
-                    title: "Qwen",
-                    ok: poller.qwenConnected,
-                    detail: qwenDetail,
-                    onRemove: SessionSecrets.get(.qwenCloudCookie) != nil
-                        ? { requestRemove(.qwenCloud) }
-                        : nil
-                )
+                if !AppPreferences.qwenDisabled {
+                    connectionRow(
+                        title: "Qwen",
+                        ok: poller.qwenConnected,
+                        detail: qwenDetail,
+                        onRemove: { requestRemove(.qwen) }
+                    )
 
-                if !poller.qwenConnected, let error = poller.snapshot.qwen.error {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !poller.qwenConnected, let error = poller.snapshot.qwen.error {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             .padding(14)
@@ -211,6 +214,12 @@ struct SettingsView: View {
 
             Form {
                 Section(L10n.tr("settings.qwen_web")) {
+                    if AppPreferences.qwenDisabled {
+                        Button(L10n.tr("settings.qwen_enable")) {
+                            AppPreferences.qwenDisabled = false
+                            poller.refreshNow()
+                        }
+                    }
                     Text(qwenWebStatus ?? L10n.tr("settings.qwen_web_hint"))
                         .font(.caption)
                         .foregroundStyle(qwenWebStatusIsError ? .red : .secondary)
@@ -484,6 +493,7 @@ struct SettingsView: View {
 
     private func applyQwenWebResult(_ result: QwenWebResult) {
         if let usage = result.usage {
+            AppPreferences.qwenDisabled = false
             qwenWebStatus = L10n.tr("settings.qwen_web_connected", Int(usage.remainingPercent.rounded()))
             qwenWebStatusIsError = false
             qwenWebNeedsFDA = false
@@ -496,6 +506,7 @@ struct SettingsView: View {
     }
 
     private var qwenDetail: String {
+        if AppPreferences.qwenDisabled { return L10n.tr("settings.qwen_disabled") }
         if poller.qwenConnected {
             return poller.qwenSource ?? "Qwen"
         }
@@ -600,6 +611,8 @@ struct SettingsView: View {
         case .openCodeGo:
             manualOpenCodeKey = ""
             statusMessage = L10n.tr("settings.msg_opencode_disconnected")
+        case .qwen:
+            statusMessage = L10n.tr("settings.msg_qwen_disconnected")
         case .qwenCloud:
             manualQwenCloudCookie = ""
             statusMessage = L10n.tr("settings.qwen_removed")
