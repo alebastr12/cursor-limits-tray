@@ -364,7 +364,10 @@ final class StatusItemController: NSObject {
             with: NSSize(width: maxWidth, height: 10_000),
             options: [.usesLineFragmentOrigin, .usesFontLeading]
         )
-        let labelSize = NSSize(width: ceil(textBounds.width), height: ceil(textBounds.height))
+        // Leave a little vertical slack: NSTextField's last line descender can
+        // sit a few points below boundingRect, which used to clip the final
+        // provider's percentage line (Qwen when it was last).
+        let labelSize = NSSize(width: ceil(textBounds.width), height: ceil(textBounds.height) + 10)
         let padding = NSSize(width: 20, height: 16)
         let size = NSSize(
             width: max(140, min(320, labelSize.width + padding.width)),
