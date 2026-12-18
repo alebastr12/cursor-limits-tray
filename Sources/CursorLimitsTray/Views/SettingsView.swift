@@ -56,6 +56,10 @@ struct SettingsView: View {
     @State private var qwenWebStatus: String?
     @State private var qwenWebStatusIsError = false
     @State private var qwenWebNeedsFDA = false
+    @State private var qwenCloudStatus: String?
+    @State private var qwenCloudStatusIsError = false
+    @State private var qwenCloudNeedsFDA = false
+    @State private var hasImportedQwenCloudSession = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
 
@@ -257,6 +261,35 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
+                    Text(L10n.tr("settings.qwen_cloud_browser_hint"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if poller.alibabaTokenPlanInOpenCode {
+                        Text(L10n.tr("settings.qwen_cloud_opencode_hint"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Button(L10n.tr("settings.qwen_cloud_browser_connect")) {
+                        connectQwenCloudBrowser()
+                    }
+
+                    if let qwenCloudStatus {
+                        Text(qwenCloudStatus)
+                            .font(.caption)
+                            .foregroundStyle(qwenCloudStatusIsError ? .red : .secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if qwenCloudNeedsFDA {
+                        Button(L10n.tr("settings.open_fda")) {
+                            poller.openFullDiskAccessSettings()
+                        }
+                    }
+
                     secretField(L10n.tr("settings.qwen_cookie"), text: $manualQwenCloudCookie)
 
                     HStack {
@@ -271,12 +304,24 @@ struct SettingsView: View {
                             statusMessage = L10n.tr("settings.qwen_cookie_saved")
                         }
                         if SessionSecrets.get(.qwenCloudCookie) != nil {
-                            Button(L10n.tr("settings.qwen_remove_cookie"), role: .destructive) {
-                                poller.forgetQwenCloud()
+                            Button(L10n.tr("settings.qwen_cloud_remove_manual"), role: .destructive) {
+                                poller.forgetQwenCloudManualCookie()
                                 manualQwenCloudCookie = ""
+                                qwenCloudStatus = nil
+                                qwenCloudStatusIsError = false
                                 statusIsError = false
                                 statusMessage = L10n.tr("settings.qwen_removed")
                             }
+                        }
+                    }
+
+                    if hasImportedQwenCloudSession {
+                        Button(L10n.tr("settings.qwen_cloud_disconnect_browser"), role: .destructive) {
+                            poller.forgetQwenCloudImportedSession()
+                            hasImportedQwenCloudSession = false
+                            qwenCloudStatus = nil
+                            qwenCloudStatusIsError = false
+                            qwenCloudNeedsFDA = false
                         }
                     }
                 }
@@ -451,6 +496,28 @@ struct SettingsView: View {
             manualClaudeCookie = SessionSecrets.get(.claudeSessionCookie) ?? ""
             manualOpenCodeKey = SessionSecrets.get(.openCodeGoAPIKey) ?? ""
             manualQwenCloudCookie = SessionSecrets.get(.qwenCloudCookie) ?? ""
+            hasImportedQwenCloudSession = QwenCloudSession.hasImported
+        }
+    }
+
+    private func connectQwenCloudBrowser() {
+        qwenCloudStatus = L10n.tr("settings.qwen_cloud_browser_connecting")
+        qwenCloudStatusIsError = false
+        qwenCloudNeedsFDA = false
+        Task { @MainActor in
+            let result = await QwenCloudSession.connectBrowser()
+            hasImportedQwenCloudSession = QwenCloudSession.hasImported
+            if result.connected {
+                AppPreferences.qwenDisabled = false
+                qwenCloudStatus = L10n.tr("settings.qwen_cloud_browser_connected")
+                qwenCloudStatusIsError = false
+                qwenCloudNeedsFDA = false
+                poller.refreshNow()
+            } else {
+                qwenCloudStatus = result.error ?? L10n.tr("settings.qwen_cloud_browser_failed")
+                qwenCloudStatusIsError = true
+                qwenCloudNeedsFDA = result.needsFullDiskAccess
+            }
         }
     }
 
