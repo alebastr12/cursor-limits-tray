@@ -39,6 +39,7 @@ enum KeychainStore {
         case claudeBearerOverride = "claude.bearerOverride"
         case openCodeGoAPIKey = "opencodego.apiKey"
         case qwenCloudCookie = "qwencloud.cookie"
+        case qwenCloudCookies = "qwencloud.cookies"
         case qwenWebCookies = "qwenweb.cookies"
     }
 

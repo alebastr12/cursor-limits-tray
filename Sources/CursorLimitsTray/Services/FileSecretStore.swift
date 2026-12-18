@@ -10,8 +10,12 @@ import Foundation
 enum FileSecretStore {
     private static var cache: [String: String]?
 
+    /// Test seam: when set, secrets are read and written under this directory.
+    static var directoryURLOverride: URL?
+
     static var directoryURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        if let directoryURLOverride { return directoryURLOverride }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("TrayAILimits", isDirectory: true)
     }
 
