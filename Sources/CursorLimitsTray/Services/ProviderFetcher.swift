@@ -60,10 +60,16 @@ enum ProviderFetcher {
 
     static func qwen(
         cookie: String?,
+        importedCookies: [HTTPCookie] = [],
         webSource: QwenWebSource,
         force: Bool
     ) async -> ProviderOutcome {
-        await QwenUsageClient.fetch(cookie: cookie, force: force, webSource: webSource)
+        await QwenUsageClient.fetch(
+            cookie: cookie,
+            importedCookies: importedCookies,
+            force: force,
+            webSource: webSource
+        )
     }
 
     /// Web session first; on any failure fall back to the local Codex login.

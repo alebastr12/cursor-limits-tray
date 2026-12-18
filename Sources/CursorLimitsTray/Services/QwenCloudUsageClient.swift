@@ -1,9 +1,10 @@
 import Foundation
 
-/// QwenCloud Token Plan (Individual/Solo) via a pasted console Cookie.
+/// QwenCloud Token Plan (Individual/Solo) via a pasted console Cookie or an
+/// imported browser session.
 ///
-/// The gateway is the same OneConsole API the dashboard uses. A manual Cookie
-/// is the only supported credential: model API keys cannot read plan usage.
+/// The gateway is the same OneConsole API the dashboard uses. Model API keys
+/// cannot read plan usage.
 enum QwenCloudUsageClient {
     struct Result: Equatable {
         var rows: [LimitRow]
@@ -27,22 +28,55 @@ enum QwenCloudUsageClient {
 
     static func fetch(cookie: String, now: Date = Date()) async -> Result {
         let normalized = normalizeCookie(cookie)
-        guard !normalized.isEmpty else {
-            return Result(
-                rows: [],
-                plan: nil,
-                error: L10n.tr("error.qwen_tp_auth"),
-                authFailure: true
-            )
-        }
+        guard !normalized.isEmpty else { return authFailureResult() }
+        return await fetch(
+            apiCookieHeader: normalized,
+            dashboardCookieHeader: normalized,
+            now: now
+        )
+    }
 
+    static func fetch(importedCookies: [HTTPCookie], now: Date = Date()) async -> Result {
+        let gateway = QwenCloudCookieHeader.header(
+            for: "cs-data.qwencloud.com",
+            cookies: importedCookies,
+            now: now
+        )
+        let dashboard = QwenCloudCookieHeader.header(
+            for: "home.qwencloud.com",
+            cookies: importedCookies,
+            now: now
+        )
+        guard !gateway.isEmpty, !dashboard.isEmpty else { return authFailureResult() }
+        return await fetch(
+            apiCookieHeader: gateway,
+            dashboardCookieHeader: dashboard,
+            now: now
+        )
+    }
+
+    private static func authFailureResult() -> Result {
+        Result(
+            rows: [],
+            plan: nil,
+            error: L10n.tr("error.qwen_tp_auth"),
+            authFailure: true
+        )
+    }
+
+    private static func fetch(
+        apiCookieHeader: String,
+        dashboardCookieHeader: String,
+        now: Date
+    ) async -> Result {
+        let dashboardCookie = dashboardCookieHeader.isEmpty ? apiCookieHeader : dashboardCookieHeader
         do {
-            let secToken = try await resolveSecToken(cookie: normalized)
+            let secToken = try await resolveSecToken(cookie: dashboardCookie)
             let usage = try await post(
                 api: usageAPI,
                 data: [:],
                 secToken: secToken,
-                cookie: normalized
+                cookie: apiCookieHeader
             )
             let parsed = parseUsage(usage, now: now)
             guard !parsed.rows.isEmpty else {
@@ -59,7 +93,7 @@ enum QwenCloudUsageClient {
                 api: subscriptionAPI,
                 data: ["commodityCode": subscriptionProduct],
                 secToken: secToken,
-                cookie: normalized
+                cookie: apiCookieHeader
             ) {
                 plan = parseUsage(subscription, now: now).plan ?? plan
             }

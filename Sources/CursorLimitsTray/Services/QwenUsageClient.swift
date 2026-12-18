@@ -2,8 +2,26 @@ import Foundation
 
 /// Combines the two Qwen sources into one provider snapshot.
 enum QwenUsageClient {
+    enum CloudCredentials {
+        case manual(String)
+        case imported([HTTPCookie])
+    }
+
+    static func cloudCredentials(
+        cookie: String?,
+        importedCookies: [HTTPCookie]
+    ) -> CloudCredentials? {
+        if let cookie {
+            let trimmed = cookie.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return .manual(trimmed) }
+        }
+        if !importedCookies.isEmpty { return .imported(importedCookies) }
+        return nil
+    }
+
     static func fetch(
         cookie: String?,
+        importedCookies: [HTTPCookie] = [],
         force: Bool = false,
         webSource: QwenWebSource = .off,
         now: Date = Date()
@@ -27,14 +45,27 @@ enum QwenUsageClient {
         }
 
         var cloud: QwenCloudUsageClient.Result?
-        if let cookie, !cookie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if let credentials = cloudCredentials(cookie: cookie, importedCookies: importedCookies) {
+            let key: String
+            switch credentials {
+            case .manual(let header):
+                key = "manual:" + header
+            case .imported(let cookies):
+                key = "browser:" + (QwenCookieCodec.encode(cookies) ?? "")
+            }
             let cache = CloudCache.shared
-            if !force, cache.cookie == cookie, let cached = cache.result,
+            if !force, cache.cookie == key, let cached = cache.result,
                now.timeIntervalSince(cache.at ?? .distantPast) < 5 * 60 {
                 cloud = cached
             } else {
-                let result = await QwenCloudUsageClient.fetch(cookie: cookie, now: now)
-                cache.cookie = cookie
+                let result: QwenCloudUsageClient.Result
+                switch credentials {
+                case .manual(let header):
+                    result = await QwenCloudUsageClient.fetch(cookie: header, now: now)
+                case .imported(let cookies):
+                    result = await QwenCloudUsageClient.fetch(importedCookies: cookies, now: now)
+                }
+                cache.cookie = key
                 cache.result = result
                 cache.at = now
                 cloud = result

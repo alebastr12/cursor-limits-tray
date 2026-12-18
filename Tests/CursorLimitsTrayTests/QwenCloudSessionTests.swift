@@ -73,4 +73,20 @@ final class QwenCloudSessionTests: XCTestCase {
         XCTAssertTrue(QwenCloudSession.cookies().isEmpty)
         XCTAssertFalse(QwenCloudSession.hasImported)
     }
+
+    func testManualCookieWinsAndRemovalLeavesImportedSession() {
+        let imported = cookie("session", "browser", domain: ".qwencloud.com")
+        XCTAssertTrue(QwenCloudSession.store([imported]))
+        SessionSecrets.set("manual=1", account: .qwenCloudCookie)
+
+        let source = QwenUsageClient.cloudCredentials(cookie: "manual=1", importedCookies: [imported])
+        guard case .manual(let header) = source else { return XCTFail("expected manual") }
+        XCTAssertEqual(header, "manual=1")
+
+        let importedSource = QwenUsageClient.cloudCredentials(cookie: nil, importedCookies: [imported])
+        guard case .imported = importedSource else { return XCTFail("expected imported") }
+
+        SessionSecrets.clear(.qwenCloudCookie)
+        XCTAssertFalse(QwenCloudSession.cookies().isEmpty)
+    }
 }
