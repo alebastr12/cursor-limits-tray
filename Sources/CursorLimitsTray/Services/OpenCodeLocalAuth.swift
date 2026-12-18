@@ -16,6 +16,12 @@ enum OpenCodeLocalAuth {
         case failed
     }
 
+    private enum PresenceResult: Equatable {
+        case found
+        case noCredential
+        case failed
+    }
+
     static func load() -> Credentials? {
         for path in databasePaths() where FileManager.default.fileExists(atPath: path) {
             switch read(path: path) {
@@ -32,7 +38,29 @@ enum OpenCodeLocalAuth {
         return nil
     }
 
-    /// Test seam: points `load()` at a fixture database.
+    /// True when OpenCode has an active credential for the Alibaba Token Plan
+    /// integration. Never reads or parses the credential `value`.
+    static func hasAlibabaTokenPlan() -> Bool {
+        hasCredential(integrationID: "alibaba-token-plan")
+    }
+
+    static func hasCredential(integrationID: String) -> Bool {
+        for path in databasePaths() where FileManager.default.fileExists(atPath: path) {
+            switch containsCredential(path: path, integrationID: integrationID) {
+            case .found:
+                return true
+            case .noCredential:
+                continue
+            case .failed:
+                if hasCredentialFromCopy(path: path, integrationID: integrationID) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    /// Test seam: points `load()` and credential detection at a fixture database.
     static var databasePathOverride: String?
 
     private static func databasePaths() -> [String] {
@@ -48,7 +76,7 @@ enum OpenCodeLocalAuth {
 
     /// Read-only; the DB may be open in WAL mode. A 36 MB copy is only made
     /// when the direct read fails (busy/locked).
-    private static func readFromCopy(path: String) -> Credentials? {
+    private static func withDatabaseCopy<T>(path: String, _ body: (String) -> T?) -> T? {
         let fm = FileManager.default
         let tmp = fm.temporaryDirectory
             .appendingPathComponent("opencode-credential-\(UUID().uuidString).db")
@@ -65,10 +93,53 @@ enum OpenCodeLocalAuth {
             try? fm.removeItem(atPath: tmp.path + "-wal")
             try? fm.removeItem(atPath: tmp.path + "-shm")
         }
-        if case .found(let credentials) = read(path: tmp.path) {
-            return credentials
+        return body(tmp.path)
+    }
+
+    private static func readFromCopy(path: String) -> Credentials? {
+        withDatabaseCopy(path: path) { copyPath in
+            if case .found(let credentials) = read(path: copyPath) {
+                return credentials
+            }
+            return nil
         }
-        return nil
+    }
+
+    private static func hasCredentialFromCopy(path: String, integrationID: String) -> Bool {
+        withDatabaseCopy(path: path) { copyPath in
+            containsCredential(path: copyPath, integrationID: integrationID) == .found
+        } ?? false
+    }
+
+    private static func containsCredential(path: String, integrationID: String) -> PresenceResult {
+        var db: OpaquePointer?
+        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
+        guard sqlite3_open_v2(path, &db, flags, nil) == SQLITE_OK, let db else {
+            return .failed
+        }
+        defer { sqlite3_close(db) }
+
+        let sql = "SELECT 1 FROM credential WHERE integration_id = ? AND active = 1 LIMIT 1;"
+        var stmt: OpaquePointer?
+        let prepareResult = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
+        guard prepareResult == SQLITE_OK, let stmt else {
+            // A missing table is not a transient read failure: do not copy the DB.
+            return (prepareResult == SQLITE_BUSY || prepareResult == SQLITE_LOCKED)
+                ? .failed
+                : .noCredential
+        }
+        defer { sqlite3_finalize(stmt) }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        sqlite3_bind_text(stmt, 1, integrationID, -1, transient)
+
+        switch sqlite3_step(stmt) {
+        case SQLITE_ROW:
+            return .found
+        case SQLITE_BUSY, SQLITE_LOCKED:
+            return .failed
+        default:
+            return .noCredential
+        }
     }
 
     private static func read(path: String) -> ReadResult {

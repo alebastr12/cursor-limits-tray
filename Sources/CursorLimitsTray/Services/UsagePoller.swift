@@ -64,6 +64,8 @@ final class UsagePoller: ObservableObject {
     @Published var claudeAutoSource: String?
     @Published var openCodeGoAutoSource: String?
     @Published private(set) var qwenSource: String?
+    /// True when OpenCode has an active `alibaba-token-plan` credential.
+    @Published private(set) var alibabaTokenPlanInOpenCode = false
     @Published var connectionNote: String?
 
     func applyDemoSnapshot() {
@@ -173,6 +175,7 @@ final class UsagePoller: ObservableObject {
         if !chatGPTConfigured {
             chatGPTConnected = false
         }
+        alibabaTokenPlanInOpenCode = OpenCodeLocalAuth.hasAlibabaTokenPlan()
     }
 
     func restartTimer() {
@@ -404,6 +407,7 @@ final class UsagePoller: ObservableObject {
     func forgetQwen() {
         QwenWebSession.clear()
         SessionSecrets.clear(.qwenCloudCookie)
+        SessionSecrets.clear(.qwenCloudCookies)
         ProviderActivity.clear(.qwen)
         AppPreferences.qwenDisabled = true
         qwenConnected = false
@@ -429,10 +433,11 @@ final class UsagePoller: ObservableObject {
         refreshNow()
     }
 
-    /// Remove the Token Plan Cookie. Qwen Plus credentials belong to Qwen Code
-    /// and are left untouched.
+    /// Remove the Token Plan Cookie and imported browser session. Qwen Plus
+    /// credentials belong to Qwen Code and are left untouched.
     func forgetQwenCloud() {
         SessionSecrets.clear(.qwenCloudCookie)
+        SessionSecrets.clear(.qwenCloudCookies)
         ProviderActivity.clear(.qwen)
         snapshot.qwen.rows.removeAll { $0.id.hasPrefix("qwen-tp-") }
         snapshot.qwen.status = snapshot.qwen.rows.isEmpty ? "" : "Qwen Plus"
@@ -441,6 +446,19 @@ final class UsagePoller: ObservableObject {
         qwenConnected = !snapshot.qwen.rows.isEmpty
         updateProviderWarning()
         publishMenuBar()
+        refreshNow()
+    }
+
+    /// Remove only the manually entered Token Plan Cookie; an imported browser
+    /// session stays stored and becomes the active source on the next refresh.
+    func forgetQwenCloudManualCookie() {
+        SessionSecrets.clear(.qwenCloudCookie)
+        refreshNow()
+    }
+
+    /// Remove only the imported browser session; a manual Cookie stays stored.
+    func forgetQwenCloudImportedSession() {
+        SessionSecrets.clear(.qwenCloudCookies)
         refreshNow()
     }
 
@@ -501,10 +519,12 @@ final class UsagePoller: ObservableObject {
         let openCodeGoAuth = resolveOpenCodeGoAuth()
         openCodeGoConfigured = openCodeGoAuth != nil
         let qwenCookie = SessionSecrets.get(.qwenCloudCookie)
+        let qwenImportedCookies = QwenCloudSession.cookies()
         let qwenWebSource = AppPreferences.qwenWebSource
         let qwenIsConfigured = !AppPreferences.qwenDisabled
             && (FileManager.default.fileExists(atPath: QwenHome.credentialsURL.path)
                 || !(qwenCookie?.isEmpty ?? true)
+                || !qwenImportedCookies.isEmpty
                 || qwenWebSource != .off)
         qwenConfigured = qwenIsConfigured
         let chatGPTIsConfigured = hasChatGPTSecrets
@@ -538,6 +558,7 @@ final class UsagePoller: ObservableObject {
         async let qwenFetch = fetchQwenIfConfigured(
             qwenIsConfigured,
             cookie: qwenCookie,
+            importedCookies: qwenImportedCookies,
             webSource: qwenWebSource,
             force: force
         )
@@ -712,6 +733,7 @@ final class UsagePoller: ObservableObject {
     private func fetchQwenIfConfigured(
         _ configured: Bool,
         cookie: String?,
+        importedCookies: [HTTPCookie],
         webSource: QwenWebSource,
         force: Bool
     ) async -> ProviderOutcome? {
@@ -720,6 +742,7 @@ final class UsagePoller: ObservableObject {
             group.addTask {
                 await ProviderFetcher.qwen(
                     cookie: cookie,
+                    importedCookies: importedCookies,
                     webSource: webSource,
                     force: force
                 )

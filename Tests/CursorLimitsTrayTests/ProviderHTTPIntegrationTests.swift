@@ -129,6 +129,47 @@ final class ProviderHTTPIntegrationTests: XCTestCase {
         XCTAssertEqual(credentials?.source, "OpenCode CLI")
     }
 
+    func testOpenCodeDetectsAlibabaTokenPlanWithoutParsingValue() throws {
+        let dbURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("opencode-alibaba-\(UUID().uuidString).db")
+        tempFiles.append(dbURL)
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(dbURL.path, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        let sql = #"""
+        CREATE TABLE credential (
+            id text PRIMARY KEY, integration_id text, label text NOT NULL,
+            value text NOT NULL, active integer, time_updated integer NOT NULL
+        );
+        INSERT INTO credential VALUES ('a1','alibaba-token-plan','Alibaba Token Plan','not-json',1,2);
+        INSERT INTO credential VALUES ('a2','alibaba-token-plan','Old','not-json',0,1);
+        """#
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+        OpenCodeLocalAuth.databasePathOverride = dbURL.path
+        XCTAssertTrue(OpenCodeLocalAuth.hasAlibabaTokenPlan())
+
+        XCTAssertEqual(sqlite3_exec(db, "UPDATE credential SET active=0;", nil, nil, nil), SQLITE_OK)
+        XCTAssertFalse(OpenCodeLocalAuth.hasAlibabaTokenPlan())
+    }
+
+    func testOpenCodeDetectionUsesDatabaseOverride() throws {
+        let dbURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("opencode-empty-\(UUID().uuidString).db")
+        tempFiles.append(dbURL)
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(dbURL.path, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        let sql = #"""
+        CREATE TABLE credential (
+            id text PRIMARY KEY, integration_id text, label text NOT NULL,
+            value text NOT NULL, active integer, time_updated integer NOT NULL
+        );
+        """#
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+        OpenCodeLocalAuth.databasePathOverride = dbURL.path
+        XCTAssertFalse(OpenCodeLocalAuth.hasAlibabaTokenPlan())
+    }
+
     private func json(_ object: Any) -> Data {
         try! JSONSerialization.data(withJSONObject: object)
     }
