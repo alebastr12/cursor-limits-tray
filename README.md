@@ -21,10 +21,18 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 - OpenCode Go — лимиты 5ч / неделя / месяц из локального входа OpenCode или Go API key
 - Qwen Plus — план, локальные токены Qwen Code и **реальный недельный лимит** при подключённой веб-сессии
 - Qwen web session — импорт сессии `chat.qwen.ai` из Safari или Chrome/Brave/Arc/Edge (один раз Full Disk Access; Chrome ещё и Chrome Safe Storage) или Cookie вручную
-- QwenCloud Token Plan — лимиты 5ч / неделя / месяц по Cookie из консоли (без Keychain)
+- QwenCloud Token Plan — лимиты 5ч / неделя / месяц: импорт сессии консоли из Safari или Chrome/Brave/Arc/Edge (без Keychain), ручной Cookie как fallback; при подключённом `alibaba-token-plan` в OpenCode приложение подсказывает подключить сессию консоли
 - Чекбоксы в попапе: какие лимиты и провайдеры показывать в строке меню
 - Опциональные уведомления о низком остатке (≤15%, не чаще раза в 12 часов)
 - Автообновление из GitHub Releases (можно отключить в Настройках)
+
+## Что нового в 0.2.38
+
+- **Alibaba Token Plan в OpenCode:** если в OpenCode подключён `alibaba-token-plan`, приложение видит это (не читая API-ключ) и подсказывает подключить сессию консоли QwenCloud.
+- **QwenCloud Token Plan из браузера:** кнопка «Подключить из браузера» импортирует сессию консоли из Chrome/Brave/Arc/Edge или Safari; ручной Cookie остаётся fallback.
+- Cookie для `home.qwencloud.com` и `cs-data.qwencloud.com` отправляются раздельно, истёкшие и чужие домены отфильтровываются.
+- Понятные ошибки для истёкшей сессии и сетевых сбоев; подключение защищено от повторного клика, отключение сессии сразу обновляет данные.
+- Тесты: **120**.
 
 ## Что нового в 0.2.37
 
@@ -170,9 +178,9 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 
 ## Установка
 
-### DMG (рекомендуется) — v0.2.37
+### DMG (рекомендуется) — v0.2.38
 
-1. Скачайте [**TrayAILimits-0.2.37.dmg**](https://github.com/alebastr12/cursor-limits-tray/releases/download/v0.2.35/TrayAILimits-0.2.37.dmg) или откройте [последний релиз](https://github.com/alebastr12/cursor-limits-tray/releases/latest).
+1. Скачайте [**TrayAILimits-0.2.38.dmg**](https://github.com/alebastr12/cursor-limits-tray/releases/download/v0.2.38/TrayAILimits-0.2.38.dmg) или откройте [последний релиз](https://github.com/alebastr12/cursor-limits-tray/releases/latest).
 2. Перетащите `TrayAILimits.app` в **Программы** (в Finder отображается как **Tray AI limits**).
 3. Первый запуск: правый клик → **Открыть** (приложение не нотаризовано, Gatekeeper спросит подтверждение).
 4. Старую `CursorLimitsTray.app` можно удалить из Программ.
@@ -186,12 +194,12 @@ git clone https://github.com/alebastr12/cursor-limits-tray.git
 cd cursor-limits-tray
 ./Scripts/setup-signing.sh                  # один раз: identity TrayAILimits Dev
 export CODESIGN_IDENTITY="TrayAILimits Dev"
-./Scripts/package-dmg.sh 0.2.37
-./Scripts/package-release.sh 0.2.37
-open dist/TrayAILimits-0.2.37.dmg
+./Scripts/package-dmg.sh 0.2.38
+./Scripts/package-release.sh 0.2.38
+open dist/TrayAILimits-0.2.38.dmg
 ```
 
-Артефакты релиза: `dist/TrayAILimits-0.2.37.dmg`, `dist/TrayAILimits-0.2.35.zip` и стабильные копии `TrayAILimits-macOS.zip`.
+Артефакты релиза: `dist/TrayAILimits-0.2.38.dmg`, `dist/TrayAILimits-0.2.38.zip` и стабильные копии `TrayAILimits-macOS.zip`.
 
 Нужны Xcode Command Line Tools / Swift toolchain.
 
@@ -256,7 +264,7 @@ Qwen Plus подхватывается из входа Qwen Code (`~/.qwen/subsc
 
 Если веб-сессия не подключена, Qwen показывает только план и локальные токены — без выдуманного процента.
 
-QwenCloud Token Plan — отдельный продукт: лимиты 5ч / неделя / месяц по Cookie из консоли QwenCloud.
+QwenCloud Token Plan — отдельный продукт: лимиты 5ч / неделя / месяц. Если тариф подключён в OpenCode как `alibaba-token-plan`, приложение показывает подсказку и предлагает импортировать сессию консоли QwenCloud из Safari или Chrome/Brave/Arc/Edge; при первом импорте macOS может запросить Full Disk Access, а для Chrome — ещё и Chrome Safe Storage. Ручной Cookie из консоли остаётся запасным вариантом.
 
 ### Трей
 
@@ -269,6 +277,7 @@ QwenCloud Token Plan — отдельный продукт: лимиты 5ч / �
 - Открывать при входе
 - Уведомления о низком остатке (опционально)
 - Qwen web session — импорт Safari/Chrome или Cookie (один раз Full Disk Access)
+- QwenCloud Token Plan — импорт сессии из Safari/Chrome или Cookie вручную
 - Автообновление (включено по умолчанию, можно отключить)
 - **Advanced** — ручные cookie, OpenCode Go API key и импорт из браузера (опционально)
 - **Сбросить секреты** — очистить сохранённые токены
@@ -309,6 +318,7 @@ Qwen web session без вывода токенов:
 | Открывать при входе / копия с DMG | Без admin-цикла |
 | **Advanced** → браузер / Safe Storage | Может спросить пароль — опционально |
 | Подключить Qwen (веб-сессия) | Full Disk Access; для Chrome — Chrome Safe Storage (один раз) |
+| Подключить QwenCloud Token Plan из браузера | Full Disk Access; для Chrome — Chrome Safe Storage (один раз) |
 
 ### Почему Keychain больше не спрашивает пароль?
 
@@ -333,7 +343,7 @@ Qwen web session без вывода токенов:
 ## Релизы
 
 Все версии и DMG: **[Releases](https://github.com/alebastr12/cursor-limits-tray/releases)**  
-Актуальный: [v0.2.37](https://github.com/alebastr12/cursor-limits-tray/releases/tag/v0.2.37)
+Актуальный: [v0.2.38](https://github.com/alebastr12/cursor-limits-tray/releases/tag/v0.2.38)
 
 ## Лицензия
 
