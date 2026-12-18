@@ -9,6 +9,10 @@ enum SafariCookieReader {
     }
 
     static func cookies() throws -> [HTTPCookie] {
+        try cookies(domains: ["qwen.ai", "qwen.com"])
+    }
+
+    static func cookies(domains: [String]) throws -> [HTTPCookie] {
         let paths = [
             NSHomeDirectory() + "/Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies",
             NSHomeDirectory() + "/Library/Cookies/Cookies.binarycookies"
@@ -17,8 +21,8 @@ enum SafariCookieReader {
             do {
                 let data = try Data(contentsOf: URL(fileURLWithPath: path))
                 let all = try parse(data)
-                return all.filter {
-                    $0.domain.contains("qwen.ai") || $0.domain.contains("qwen.com")
+                return all.filter { cookie in
+                    domains.contains { cookie.domain.contains($0) }
                 }
             } catch let error as NSError {
                 if error.domain == NSPOSIXErrorDomain && error.code == EPERM {

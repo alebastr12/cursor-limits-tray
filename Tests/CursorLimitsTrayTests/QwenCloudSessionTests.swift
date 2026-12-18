@@ -89,4 +89,21 @@ final class QwenCloudSessionTests: XCTestCase {
         SessionSecrets.clear(.qwenCloudCookie)
         XCTAssertFalse(QwenCloudSession.cookies().isEmpty)
     }
+
+    func testFailedImportDoesNotStoreSession() async {
+        QwenCloudSession.clearImported()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockURLProtocol.self]
+        HTTPClient.sessionOverride = URLSession(configuration: config)
+        defer { HTTPClient.sessionOverride = nil; MockURLProtocol.handler = nil }
+        MockURLProtocol.handler = { _ in (401, Data()) }
+        let result = await QwenCloudSession.connect(imported:
+            .init(cookies: [HTTPCookie(properties: [
+                .name: "session", .value: "bad", .domain: ".qwencloud.com", .path: "/", .secure: "TRUE"
+            ])!], source: "Chrome")
+        )
+        XCTAssertFalse(result.connected)
+        XCTAssertTrue(result.authFailure)
+        XCTAssertFalse(QwenCloudSession.hasImported)
+    }
 }

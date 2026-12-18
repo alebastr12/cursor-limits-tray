@@ -64,13 +64,17 @@ enum QwenBrowserCookies {
     }
 
     static func chromium() throws -> Imported {
+        try chromium(domains: ["qwen.ai", "qwen.com"])
+    }
+
+    static func chromium(domains: [String]) throws -> Imported {
         let profiles = profiles()
         guard !profiles.isEmpty else { throw ImportError.noProfiles }
 
         var sawPermissionDenied = false
         for profile in profiles {
             do {
-                let cookies = try readProfile(profile)
+                let cookies = try readProfile(profile, domains: domains)
                 if !cookies.isEmpty {
                     return Imported(cookies: cookies, source: profile.name)
                 }
@@ -95,7 +99,8 @@ enum QwenBrowserCookies {
         return false
     }
 
-    private static func readProfile(_ profile: Profile) throws -> [HTTPCookie] {
+    private static func readProfile(_ profile: Profile, domains: [String]) throws -> [HTTPCookie] {
+        guard !domains.isEmpty else { throw ImportError.noCookies }
         let temporary = FileManager.default.temporaryDirectory
             .appendingPathComponent("qwen-cookies-\(UUID().uuidString).db")
         do {
@@ -137,10 +142,11 @@ enum QwenBrowserCookies {
         }
         defer { sqlite3_close(db) }
 
+        let conditions = domains.map { _ in "host_key LIKE ?" }.joined(separator: " OR ")
         let sql = """
         SELECT host_key, name, value, encrypted_value, path, expires_utc, is_secure
         FROM cookies
-        WHERE host_key LIKE '%qwen.ai%' OR host_key LIKE '%qwen.com%';
+        WHERE \(conditions);
         """
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK,
@@ -149,6 +155,14 @@ enum QwenBrowserCookies {
             throw ImportError.database("Could not query \(profile.name) cookies.")
         }
         defer { sqlite3_finalize(statement) }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        for (index, domain) in domains.enumerated() {
+            let pattern = "%\(domain)%"
+            guard sqlite3_bind_text(statement, Int32(index + 1), pattern, -1, transient) == SQLITE_OK
+            else {
+                throw ImportError.database("Could not query \(profile.name) cookies.")
+            }
+        }
 
         var cookies: [HTTPCookie] = []
         while sqlite3_step(statement) == SQLITE_ROW {
@@ -196,8 +210,12 @@ enum QwenBrowserCookies {
 
 extension QwenBrowserCookies {
     static func safari() throws -> Imported {
+        try safari(domains: ["qwen.ai", "qwen.com"])
+    }
+
+    static func safari(domains: [String]) throws -> Imported {
         do {
-            let cookies = try SafariCookieReader.cookies()
+            let cookies = try SafariCookieReader.cookies(domains: domains)
             guard !cookies.isEmpty else { throw ImportError.noCookies }
             return Imported(cookies: cookies, source: "Safari")
         } catch SafariCookieReader.ReadError.permissionDenied {

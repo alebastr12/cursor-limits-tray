@@ -69,4 +69,86 @@ enum QwenCloudSession {
     static var hasImported: Bool {
         !cookies().isEmpty
     }
+
+    static func connectBrowser() async -> QwenCloudImportResult {
+        let chromium = await connectChromium()
+        if chromium.connected || chromium.needsFullDiskAccess { return chromium }
+        let safari = await connectSafari()
+        if safari.connected || safari.needsFullDiskAccess { return safari }
+        return safari.error != nil ? safari : chromium
+    }
+
+    static func connectChromium() async -> QwenCloudImportResult {
+        do {
+            return await connect(imported: try QwenBrowserCookies.chromium(domains: ["qwencloud.com"]))
+        } catch QwenBrowserCookies.ImportError.permissionDenied {
+            return QwenCloudImportResult(
+                connected: false,
+                error: L10n.tr("settings.qwen_cloud_fda"),
+                authFailure: false,
+                needsFullDiskAccess: true
+            )
+        } catch QwenBrowserCookies.ImportError.noCookies {
+            return QwenCloudImportResult(
+                connected: false,
+                error: L10n.tr("settings.qwen_cloud_no_cookies"),
+                authFailure: false
+            )
+        } catch {
+            return QwenCloudImportResult(
+                connected: false,
+                error: error.localizedDescription,
+                authFailure: false
+            )
+        }
+    }
+
+    static func connectSafari() async -> QwenCloudImportResult {
+        do {
+            return await connect(imported: try QwenBrowserCookies.safari(domains: ["qwencloud.com"]))
+        } catch QwenBrowserCookies.ImportError.permissionDenied {
+            return QwenCloudImportResult(
+                connected: false,
+                error: L10n.tr("settings.qwen_cloud_fda"),
+                authFailure: false,
+                needsFullDiskAccess: true
+            )
+        } catch QwenBrowserCookies.ImportError.noCookies {
+            return QwenCloudImportResult(
+                connected: false,
+                error: L10n.tr("settings.qwen_cloud_no_cookies"),
+                authFailure: false
+            )
+        } catch {
+            return QwenCloudImportResult(
+                connected: false,
+                error: error.localizedDescription,
+                authFailure: false
+            )
+        }
+    }
+
+    static func connect(imported: QwenBrowserCookies.Imported) async -> QwenCloudImportResult {
+        guard !imported.cookies.isEmpty else {
+            return QwenCloudImportResult(
+                connected: false,
+                error: L10n.tr("settings.qwen_cloud_no_cookies"),
+                authFailure: false
+            )
+        }
+        let result = await QwenCloudUsageClient.fetch(importedCookies: imported.cookies)
+        guard !result.rows.isEmpty, result.error == nil else {
+            return QwenCloudImportResult(
+                connected: false,
+                error: result.error ?? L10n.tr("error.qwen_tp_no_windows"),
+                authFailure: result.authFailure
+            )
+        }
+        store(imported.cookies)
+        return QwenCloudImportResult(
+            connected: true,
+            error: nil,
+            authFailure: false
+        )
+    }
 }
