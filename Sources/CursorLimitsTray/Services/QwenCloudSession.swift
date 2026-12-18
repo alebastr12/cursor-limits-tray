@@ -5,6 +5,7 @@ struct QwenCloudImportResult: Equatable {
     var error: String?
     var authFailure: Bool
     var needsFullDiskAccess: Bool = false
+    var cookiesRead: Bool = false
 }
 
 /// Builds a Cookie header containing only the cookies that apply to one host.
@@ -71,16 +72,38 @@ enum QwenCloudSession {
     }
 
     static func connectBrowser() async -> QwenCloudImportResult {
-        let chromium = await connectChromium()
-        if chromium.connected || chromium.needsFullDiskAccess { return chromium }
-        let safari = await connectSafari()
-        if safari.connected || safari.needsFullDiskAccess { return safari }
-        return safari.error != nil ? safari : chromium
+        await connectBrowser(
+            chromium: { await connectChromium() },
+            safari: { await connectSafari() }
+        )
+    }
+
+    static func connectBrowser(
+        chromium: () async -> QwenCloudImportResult,
+        safari: () async -> QwenCloudImportResult
+    ) async -> QwenCloudImportResult {
+        let chromiumResult = await chromium()
+        if chromiumResult.connected || chromiumResult.needsFullDiskAccess { return chromiumResult }
+        // Chromium found cookies but validation/network failed: keep that
+        // meaningful error instead of masking it with Safari's empty result.
+        if chromiumResult.cookiesRead { return chromiumResult }
+        let safariResult = await safari()
+        if safariResult.connected || safariResult.needsFullDiskAccess { return safariResult }
+        if safariResult.cookiesRead { return safariResult }
+        return chromiumResult.error != nil ? chromiumResult : safariResult
     }
 
     static func connectChromium() async -> QwenCloudImportResult {
+        await connectChromium(loader: { try QwenBrowserCookies.chromium(domains: ["qwencloud.com"]) })
+    }
+
+    static func connectChromium(
+        loader: () throws -> QwenBrowserCookies.Imported
+    ) async -> QwenCloudImportResult {
         do {
-            return await connect(imported: try QwenBrowserCookies.chromium(domains: ["qwencloud.com"]))
+            var result = await connect(imported: try loader())
+            result.cookiesRead = true
+            return result
         } catch QwenBrowserCookies.ImportError.permissionDenied {
             return QwenCloudImportResult(
                 connected: false,
@@ -104,8 +127,16 @@ enum QwenCloudSession {
     }
 
     static func connectSafari() async -> QwenCloudImportResult {
+        await connectSafari(loader: { try QwenBrowserCookies.safari(domains: ["qwencloud.com"]) })
+    }
+
+    static func connectSafari(
+        loader: () throws -> QwenBrowserCookies.Imported
+    ) async -> QwenCloudImportResult {
         do {
-            return await connect(imported: try QwenBrowserCookies.safari(domains: ["qwencloud.com"]))
+            var result = await connect(imported: try loader())
+            result.cookiesRead = true
+            return result
         } catch QwenBrowserCookies.ImportError.permissionDenied {
             return QwenCloudImportResult(
                 connected: false,
@@ -138,13 +169,25 @@ enum QwenCloudSession {
         }
         let result = await QwenCloudUsageClient.fetch(importedCookies: imported.cookies)
         guard !result.rows.isEmpty, result.error == nil else {
+            let error: String
+            if result.authFailure {
+                error = L10n.tr("settings.qwen_cloud_session_expired")
+            } else {
+                error = result.error ?? L10n.tr("error.qwen_tp_no_windows")
+            }
             return QwenCloudImportResult(
                 connected: false,
-                error: result.error ?? L10n.tr("error.qwen_tp_no_windows"),
+                error: error,
                 authFailure: result.authFailure
             )
         }
-        store(imported.cookies)
+        guard store(imported.cookies) else {
+            return QwenCloudImportResult(
+                connected: false,
+                error: L10n.tr("settings.qwen_cloud_save_failed"),
+                authFailure: false
+            )
+        }
         return QwenCloudImportResult(
             connected: true,
             error: nil,

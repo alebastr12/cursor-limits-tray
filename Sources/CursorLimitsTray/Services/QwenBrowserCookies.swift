@@ -142,7 +142,9 @@ enum QwenBrowserCookies {
         }
         defer { sqlite3_close(db) }
 
-        let conditions = domains.map { _ in "host_key LIKE ?" }.joined(separator: " OR ")
+        let conditions = domains
+            .map { _ in "(host_key = ? OR host_key = '.' || ? OR host_key LIKE '%.' || ?)" }
+            .joined(separator: " OR ")
         let sql = """
         SELECT host_key, name, value, encrypted_value, path, expires_utc, is_secure
         FROM cookies
@@ -156,11 +158,14 @@ enum QwenBrowserCookies {
         }
         defer { sqlite3_finalize(statement) }
         let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-        for (index, domain) in domains.enumerated() {
-            let pattern = "%\(domain)%"
-            guard sqlite3_bind_text(statement, Int32(index + 1), pattern, -1, transient) == SQLITE_OK
-            else {
-                throw ImportError.database("Could not query \(profile.name) cookies.")
+        var bindIndex: Int32 = 1
+        for domain in domains {
+            for _ in 0..<3 {
+                guard sqlite3_bind_text(statement, bindIndex, domain, -1, transient) == SQLITE_OK
+                else {
+                    throw ImportError.database("Could not query \(profile.name) cookies.")
+                }
+                bindIndex += 1
             }
         }
 
@@ -170,6 +175,7 @@ enum QwenBrowserCookies {
                   let nameC = sqlite3_column_text(statement, 1)
             else { continue }
             let host = String(cString: hostC)
+            guard domains.contains(where: { hostMatchesDomain(host, domain: $0) }) else { continue }
             let name = String(cString: nameC)
             let path = sqlite3_column_text(statement, 4).map { String(cString: $0) } ?? "/"
 
@@ -187,24 +193,62 @@ enum QwenBrowserCookies {
 
             let expires = sqlite3_column_int64(statement, 5)
             let secure = sqlite3_column_int(statement, 6) != 0
-            var properties: [HTTPCookiePropertyKey: Any] = [
-                .name: name,
-                .value: value,
-                .domain: host,
-                .path: path,
-                .secure: secure ? "TRUE" : "FALSE"
-            ]
-            if expires > 0 {
-                let unix = Double(expires) / 1_000_000 - 11_644_473_600
-                if unix > Date().timeIntervalSince1970 {
-                    properties[.expires] = Date(timeIntervalSince1970: unix)
-                }
-            }
-            if let cookie = HTTPCookie(properties: properties) {
+            if let cookie = makeCookie(
+                host: host,
+                name: name,
+                value: value,
+                path: path,
+                secure: secure,
+                expiresUTC: expires
+            ) {
                 cookies.append(cookie)
             }
         }
         return cookies
+    }
+
+    /// Matches only the exact domain, `.domain`, or a real subdomain of it.
+    static func hostMatchesDomain(_ host: String, domain: String) -> Bool {
+        func normalize(_ value: String) -> String {
+            var normalized = value.lowercased()
+            while normalized.hasPrefix(".") { normalized.removeFirst() }
+            return normalized
+        }
+        let normalizedHost = normalize(host)
+        let normalizedDomain = normalize(domain)
+        guard !normalizedHost.isEmpty, !normalizedDomain.isEmpty else { return false }
+        return normalizedHost == normalizedDomain
+            || normalizedHost.hasSuffix("." + normalizedDomain)
+    }
+
+    /// Chromium stores `expires_utc` as microseconds since 1601-01-01; 0 means session cookie.
+    static func expirationDate(chromiumMicroseconds: Int64) -> Date? {
+        guard chromiumMicroseconds > 0 else { return nil }
+        let unix = Double(chromiumMicroseconds) / 1_000_000 - 11_644_473_600
+        return Date(timeIntervalSince1970: unix)
+    }
+
+    static func makeCookie(
+        host: String,
+        name: String,
+        value: String,
+        path: String,
+        secure: Bool,
+        expiresUTC: Int64
+    ) -> HTTPCookie? {
+        var properties: [HTTPCookiePropertyKey: Any] = [
+            .name: name,
+            .value: value,
+            .domain: host,
+            .path: path,
+            .secure: secure ? "TRUE" : "FALSE"
+        ]
+        // Keep expired dates so the Cookie header builder can discard them
+        // instead of treating them as session cookies.
+        if let expiration = expirationDate(chromiumMicroseconds: expiresUTC) {
+            properties[.expires] = expiration
+        }
+        return HTTPCookie(properties: properties)
     }
 }
 

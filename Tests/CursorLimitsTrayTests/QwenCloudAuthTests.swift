@@ -28,6 +28,7 @@ final class QwenCloudAuthTests: XCTestCase {
         MockURLProtocol.handler = { _ in (401, Data()) }
         let result = await QwenCloudUsageClient.fetch(cookie: "a=b")
         XCTAssertTrue(result.authFailure)
+        XCTAssertEqual(result.error, L10n.tr("error.qwen_tp_auth"))
     }
 
     func testNestedNotLoggedInIsAuthFailure() async throws {

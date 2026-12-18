@@ -22,7 +22,7 @@ enum SafariCookieReader {
                 let data = try Data(contentsOf: URL(fileURLWithPath: path))
                 let all = try parse(data)
                 return all.filter { cookie in
-                    domains.contains { cookie.domain.contains($0) }
+                    domains.contains { cookieDomainMatches(cookie.domain, domain: $0) }
                 }
             } catch let error as NSError {
                 if error.domain == NSPOSIXErrorDomain && error.code == EPERM {
@@ -32,6 +32,20 @@ enum SafariCookieReader {
             }
         }
         throw ReadError.notFound
+    }
+
+    /// Matches only the exact domain, `.domain`, or a real subdomain of it.
+    static func cookieDomainMatches(_ cookieDomain: String, domain: String) -> Bool {
+        func normalize(_ value: String) -> String {
+            var normalized = value.lowercased()
+            while normalized.hasPrefix(".") { normalized.removeFirst() }
+            return normalized
+        }
+        let normalizedCookie = normalize(cookieDomain)
+        let normalizedDomain = normalize(domain)
+        guard !normalizedCookie.isEmpty, !normalizedDomain.isEmpty else { return false }
+        return normalizedCookie == normalizedDomain
+            || normalizedCookie.hasSuffix("." + normalizedDomain)
     }
 
     /// Internal for parser tests.

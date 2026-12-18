@@ -11,7 +11,9 @@ enum FileSecretStore {
     private static var cache: [String: String]?
 
     /// Test seam: when set, secrets are read and written under this directory.
-    static var directoryURLOverride: URL?
+    static var directoryURLOverride: URL? {
+        didSet { cache = nil }
+    }
 
     static var directoryURL: URL {
         if let directoryURLOverride { return directoryURLOverride }

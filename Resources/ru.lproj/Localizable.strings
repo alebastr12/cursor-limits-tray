@@ -236,6 +236,8 @@
 "settings.qwen_cloud_browser_connected" = "Подключено из браузера.";
 "settings.qwen_cloud_browser_failed" = "Не удалось подключить из браузера";
 "settings.qwen_cloud_no_cookies" = "Cookie QwenCloud не найдены. Войдите в home.qwencloud.com в браузере.";
+"settings.qwen_cloud_session_expired" = "Сессия консоли QwenCloud истекла — войдите в home.qwencloud.com в браузере и подключитесь снова.";
+"settings.qwen_cloud_save_failed" = "Не удалось сохранить сессию браузера.";
 "settings.qwen_cloud_fda" = "Для чтения cookies браузера нужен Full Disk Access.";
 "settings.qwen_cloud_disconnect_browser" = "Отключить сессию браузера";
 "settings.qwen_cloud_opencode_hint" = "В OpenCode найден Alibaba Token Plan. Лимиты читаются из сессии консоли QwenCloud, а не из API-ключа.";

@@ -236,6 +236,8 @@
 "settings.qwen_cloud_browser_connected" = "Connected from browser.";
 "settings.qwen_cloud_browser_failed" = "Could not connect from browser";
 "settings.qwen_cloud_no_cookies" = "No QwenCloud cookies found. Sign in to home.qwencloud.com in your browser.";
+"settings.qwen_cloud_session_expired" = "QwenCloud console session expired — sign in to home.qwencloud.com in your browser and connect again.";
+"settings.qwen_cloud_save_failed" = "Could not save the browser session.";
 "settings.qwen_cloud_fda" = "Full Disk Access is required to read browser cookies.";
 "settings.qwen_cloud_disconnect_browser" = "Disconnect browser session";
 "settings.qwen_cloud_opencode_hint" = "OpenCode has an Alibaba Token Plan account. Limits are read from the QwenCloud console session, not from the API key.";

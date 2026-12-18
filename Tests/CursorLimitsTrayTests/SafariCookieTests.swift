@@ -49,4 +49,13 @@ final class SafariCookieTests: XCTestCase {
         XCTAssertEqual(cookies[0].path, "/")
         XCTAssertTrue(cookies[0].isSecure)
     }
+
+    func testCookieDomainFilterRejectsLookalikes() {
+        XCTAssertTrue(SafariCookieReader.cookieDomainMatches("qwen.ai", domain: "qwen.ai"))
+        XCTAssertTrue(SafariCookieReader.cookieDomainMatches(".qwen.ai", domain: "qwen.ai"))
+        XCTAssertTrue(SafariCookieReader.cookieDomainMatches("chat.qwen.ai", domain: "qwen.ai"))
+        XCTAssertFalse(SafariCookieReader.cookieDomainMatches("notqwen.ai", domain: "qwen.ai"))
+        XCTAssertFalse(SafariCookieReader.cookieDomainMatches("myqwen.ai", domain: "qwen.ai"))
+        XCTAssertFalse(SafariCookieReader.cookieDomainMatches("qwen.ai.evil.example", domain: "qwen.ai"))
+    }
 }

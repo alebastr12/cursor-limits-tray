@@ -124,21 +124,30 @@ enum OpenCodeLocalAuth {
         let prepareResult = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
         guard prepareResult == SQLITE_OK, let stmt else {
             // A missing table is not a transient read failure: do not copy the DB.
-            return (prepareResult == SQLITE_BUSY || prepareResult == SQLITE_LOCKED)
-                ? .failed
-                : .noCredential
+            return isReadFailure(prepareResult) ? .failed : .noCredential
         }
         defer { sqlite3_finalize(stmt) }
         let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-        sqlite3_bind_text(stmt, 1, integrationID, -1, transient)
+        guard sqlite3_bind_text(stmt, 1, integrationID, -1, transient) == SQLITE_OK else {
+            return .failed
+        }
 
-        switch sqlite3_step(stmt) {
+        let stepResult = sqlite3_step(stmt)
+        switch stepResult {
         case SQLITE_ROW:
             return .found
-        case SQLITE_BUSY, SQLITE_LOCKED:
-            return .failed
         default:
-            return .noCredential
+            return isReadFailure(stepResult) ? .failed : .noCredential
+        }
+    }
+
+    /// Busy/locked and I/O-like SQLite failures where a database copy can help.
+    static func isReadFailure(_ code: Int32) -> Bool {
+        switch code & 0xFF {
+        case SQLITE_BUSY, SQLITE_LOCKED, SQLITE_IOERR, SQLITE_CANTOPEN, SQLITE_NOTADB, SQLITE_CORRUPT:
+            return true
+        default:
+            return false
         }
     }
 

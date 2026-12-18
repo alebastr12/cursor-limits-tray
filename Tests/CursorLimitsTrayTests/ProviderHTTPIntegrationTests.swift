@@ -170,6 +170,28 @@ final class ProviderHTTPIntegrationTests: XCTestCase {
         XCTAssertFalse(OpenCodeLocalAuth.hasAlibabaTokenPlan())
     }
 
+    func testOpenCodeReadFailureClassification() {
+        XCTAssertTrue(OpenCodeLocalAuth.isReadFailure(SQLITE_BUSY))
+        XCTAssertTrue(OpenCodeLocalAuth.isReadFailure(SQLITE_LOCKED))
+        XCTAssertTrue(OpenCodeLocalAuth.isReadFailure(SQLITE_IOERR))
+        XCTAssertTrue(OpenCodeLocalAuth.isReadFailure(SQLITE_CANTOPEN))
+        XCTAssertTrue(OpenCodeLocalAuth.isReadFailure(SQLITE_NOTADB))
+        XCTAssertTrue(OpenCodeLocalAuth.isReadFailure(SQLITE_CORRUPT))
+        XCTAssertFalse(OpenCodeLocalAuth.isReadFailure(SQLITE_ERROR))
+        XCTAssertFalse(OpenCodeLocalAuth.isReadFailure(SQLITE_DONE))
+    }
+
+    func testOpenCodeDetectionMissingTableIsNoCredential() throws {
+        let dbURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("opencode-missing-table-\(UUID().uuidString).db")
+        tempFiles.append(dbURL)
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(dbURL.path, &db), SQLITE_OK)
+        sqlite3_close(db)
+        OpenCodeLocalAuth.databasePathOverride = dbURL.path
+        XCTAssertFalse(OpenCodeLocalAuth.hasAlibabaTokenPlan())
+    }
+
     private func json(_ object: Any) -> Data {
         try! JSONSerialization.data(withJSONObject: object)
     }

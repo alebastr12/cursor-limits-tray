@@ -60,6 +60,7 @@ struct SettingsView: View {
     @State private var qwenCloudStatusIsError = false
     @State private var qwenCloudNeedsFDA = false
     @State private var hasImportedQwenCloudSession = false
+    @State private var qwenCloudConnecting = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
 
@@ -276,6 +277,7 @@ struct SettingsView: View {
                     Button(L10n.tr("settings.qwen_cloud_browser_connect")) {
                         connectQwenCloudBrowser()
                     }
+                    .disabled(qwenCloudConnecting)
 
                     if let qwenCloudStatus {
                         Text(qwenCloudStatus)
@@ -460,6 +462,10 @@ struct SettingsView: View {
                     manualOpenCodeKey = ""
                     manualQwenCloudCookie = ""
                     poller.clearStoredSecrets()
+                    hasImportedQwenCloudSession = QwenCloudSession.hasImported
+                    qwenCloudStatus = nil
+                    qwenCloudStatusIsError = false
+                    qwenCloudNeedsFDA = false
                     statusIsError = false
                     statusMessage = L10n.tr("settings.msg_secrets_cleared")
                 }
@@ -501,10 +507,13 @@ struct SettingsView: View {
     }
 
     private func connectQwenCloudBrowser() {
+        guard !qwenCloudConnecting else { return }
+        qwenCloudConnecting = true
         qwenCloudStatus = L10n.tr("settings.qwen_cloud_browser_connecting")
         qwenCloudStatusIsError = false
         qwenCloudNeedsFDA = false
         Task { @MainActor in
+            defer { qwenCloudConnecting = false }
             let result = await QwenCloudSession.connectBrowser()
             hasImportedQwenCloudSession = QwenCloudSession.hasImported
             if result.connected {
@@ -679,9 +688,11 @@ struct SettingsView: View {
             manualOpenCodeKey = ""
             statusMessage = L10n.tr("settings.msg_opencode_disconnected")
         case .qwen:
+            hasImportedQwenCloudSession = QwenCloudSession.hasImported
             statusMessage = L10n.tr("settings.msg_qwen_disconnected")
         case .qwenCloud:
             manualQwenCloudCookie = ""
+            hasImportedQwenCloudSession = QwenCloudSession.hasImported
             statusMessage = L10n.tr("settings.qwen_removed")
         }
         providerToRemove = nil

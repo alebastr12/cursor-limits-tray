@@ -439,13 +439,7 @@ final class UsagePoller: ObservableObject {
         SessionSecrets.clear(.qwenCloudCookie)
         SessionSecrets.clear(.qwenCloudCookies)
         ProviderActivity.clear(.qwen)
-        snapshot.qwen.rows.removeAll { $0.id.hasPrefix("qwen-tp-") }
-        snapshot.qwen.status = snapshot.qwen.rows.isEmpty ? "" : "Qwen Plus"
-        snapshot.qwen.error = nil
-        qwenSource = snapshot.qwen.rows.isEmpty ? nil : snapshot.qwen.status
-        qwenConnected = !snapshot.qwen.rows.isEmpty
-        updateProviderWarning()
-        publishMenuBar()
+        dropQwenTokenPlanRows()
         refreshNow()
     }
 
@@ -453,13 +447,27 @@ final class UsagePoller: ObservableObject {
     /// session stays stored and becomes the active source on the next refresh.
     func forgetQwenCloudManualCookie() {
         SessionSecrets.clear(.qwenCloudCookie)
+        dropQwenTokenPlanRows()
         refreshNow()
     }
 
     /// Remove only the imported browser session; a manual Cookie stays stored.
     func forgetQwenCloudImportedSession() {
         SessionSecrets.clear(.qwenCloudCookies)
+        dropQwenTokenPlanRows()
         refreshNow()
+    }
+
+    /// Drop Token Plan rows immediately so a later network failure cannot leave
+    /// removed credentials' rows alive.
+    private func dropQwenTokenPlanRows() {
+        snapshot.qwen.rows.removeAll { $0.id.hasPrefix("qwen-tp-") }
+        snapshot.qwen.status = snapshot.qwen.rows.isEmpty ? "" : "Qwen Plus"
+        snapshot.qwen.error = nil
+        qwenSource = snapshot.qwen.rows.isEmpty ? nil : snapshot.qwen.status
+        qwenConnected = !snapshot.qwen.rows.isEmpty
+        updateProviderWarning()
+        publishMenuBar()
     }
 
     /// Remove OpenCode Go from the tray. The local OpenCode login is left alone;
