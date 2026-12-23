@@ -45,6 +45,6 @@ xcrun stapler validate "${TARGET}"
 if [[ "${TARGET}" == *.app ]]; then
   spctl -a -vv --type execute "${TARGET}"
 else
-  spctl -a -vv --type open --context context:primary-signature "${TARGET}" || true
+  spctl -a -vv --type open --context context:primary-signature "${TARGET}"
 fi
 echo "Notarized and stapled ${TARGET}"

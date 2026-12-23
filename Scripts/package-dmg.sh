@@ -48,6 +48,11 @@ hdiutil convert "$DMG_TMP" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/n
 rm -f "$DMG_TMP"
 rm -rf "$STAGE"
 
+IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application:/ {print $2; exit}')}"
+if [[ "$IDENTITY" == Developer\ ID\ Application:* ]]; then
+  codesign --force --timestamp --sign "$IDENTITY" "$DMG" >/dev/null
+fi
+
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   ./Scripts/notarize.sh "$DMG"
 fi
