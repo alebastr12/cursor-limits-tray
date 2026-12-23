@@ -44,6 +44,12 @@ detect_identity() {
     printf '%s' "${CODESIGN_IDENTITY}"
     return
   fi
+  local devid
+  devid="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application:/ {print $2; exit}')"
+  if [[ -n "${devid}" ]]; then
+    printf '%s' "${devid}"
+    return
+  fi
   if security find-identity -p codesigning 2>/dev/null | grep -q '"TrayAILimits Dev"'; then
     printf '%s' "TrayAILimits Dev"
     return
@@ -57,18 +63,31 @@ detect_identity() {
   printf ''
 }
 
+sign_app() {
+  local identity="$1"
+  local -a args=(--force --sign "$identity")
+  if [[ "$identity" == Developer\ ID\ Application:* ]] || [[ "${NOTARY_PROFILE:-}" != "" ]]; then
+    args+=(--options runtime --timestamp)
+  fi
+  codesign "${args[@]}" "$APP_DIR"
+}
+
 IDENTITY="$(detect_identity)"
-if [[ -n "${IDENTITY}" ]]; then
-  codesign --force --deep --sign "${IDENTITY}" "$APP_DIR" >/dev/null 2>&1 || {
+if [[ -n "${IDENTITY}" ]] && sign_app "${IDENTITY}" >/dev/null 2>&1; then
+  :
+else
+  if [[ -n "${IDENTITY}" ]]; then
     echo "warning: signing with '${IDENTITY}' failed; falling back to ad-hoc" >&2
-    codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
-    IDENTITY=""
-  }
-fi
-if [[ -z "${IDENTITY}" ]]; then
-  codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
+  fi
+  codesign --force --sign - "$APP_DIR" >/dev/null 2>&1 || true
+  IDENTITY=""
   echo "warning: ad-hoc signature — saved Keychain sessions may be lost after rebuilds." >&2
   echo "         Run ./Scripts/setup-signing.sh once for a stable identity." >&2
+fi
+if [[ -n "${IDENTITY}" ]]; then
+  codesign --verify --deep --strict "$APP_DIR" >/dev/null 2>&1 || {
+    echo "warning: signature verification failed for '${IDENTITY}'" >&2
+  }
 fi
 
 # Touch so Finder refreshes icon cache for this path

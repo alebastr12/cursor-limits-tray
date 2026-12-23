@@ -26,6 +26,13 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 - Опциональные уведомления о низком остатке (≤15%, не чаще раза в 12 часов)
 - Автообновление из GitHub Releases (можно отключить в Настройках)
 
+## Что нового в 0.2.39
+
+- Приложение и DMG подписаны **Developer ID Application** с hardened runtime и нотаризованы Apple; тикет нотаризации закреплён в `.app` и DMG (`stapler`).
+- Скачанный релиз открывается обычным двойным кликом, без правого клика → «Открыть».
+- Добавлен `Scripts/notarize.sh`; `package-release.sh` и `package-dmg.sh` умеют подписывать, нотаризовать и закреплять тикет при заданном `NOTARY_PROFILE`.
+- Тесты: **120**.
+
 ## Что нового в 0.2.38
 
 - **Alibaba Token Plan в OpenCode:** если в OpenCode подключён `alibaba-token-plan`, приложение видит это (не читая API-ключ) и подсказывает подключить сессию консоли QwenCloud.
@@ -178,11 +185,11 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 
 ## Установка
 
-### DMG (рекомендуется) — v0.2.38
+### DMG (рекомендуется) — v0.2.39
 
-1. Скачайте [**TrayAILimits-0.2.38.dmg**](https://github.com/alebastr12/cursor-limits-tray/releases/download/v0.2.38/TrayAILimits-0.2.38.dmg) или откройте [последний релиз](https://github.com/alebastr12/cursor-limits-tray/releases/latest).
+1. Скачайте [**TrayAILimits-0.2.39.dmg**](https://github.com/alebastr12/cursor-limits-tray/releases/download/v0.2.39/TrayAILimits-0.2.39.dmg) или откройте [последний релиз](https://github.com/alebastr12/cursor-limits-tray/releases/latest).
 2. Перетащите `TrayAILimits.app` в **Программы** (в Finder отображается как **Tray AI limits**).
-3. Первый запуск: правый клик → **Открыть** (приложение не нотаризовано, Gatekeeper спросит подтверждение).
+3. Релиз подписан Developer ID и нотаризован Apple — запускается обычным двойным кликом. Локальные сборки без нотаризации могут требовать правый клик → **Открыть**.
 4. Старую `CursorLimitsTray.app` можно удалить из Программ.
 
 Интерфейс следует языку macOS (`preferredLanguages`): English + Русский через `Localizable.strings`.
@@ -192,14 +199,22 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 ```bash
 git clone https://github.com/alebastr12/cursor-limits-tray.git
 cd cursor-limits-tray
-./Scripts/setup-signing.sh                  # один раз: identity TrayAILimits Dev
+./Scripts/setup-signing.sh                  # один раз: локальный identity TrayAILimits Dev
 export CODESIGN_IDENTITY="TrayAILimits Dev"
-./Scripts/package-dmg.sh 0.2.38
-./Scripts/package-release.sh 0.2.38
-open dist/TrayAILimits-0.2.38.dmg
+./Scripts/package-release.sh 0.2.39
+SKIP_BUILD=1 ./Scripts/package-dmg.sh 0.2.39
+open dist/TrayAILimits-0.2.39.dmg
 ```
 
-Артефакты релиза: `dist/TrayAILimits-0.2.38.dmg`, `dist/TrayAILimits-0.2.38.zip` и стабильные копии `TrayAILimits-macOS.zip`.
+Для нотаризованного релиза нужен сертификат Developer ID Application и профиль `notarytool`:
+
+```bash
+xcrun notarytool store-credentials trayailimits --apple-id "…" --team-id YB4B8ZSCP5
+NOTARY_PROFILE=trayailimits ./Scripts/package-release.sh 0.2.39
+SKIP_BUILD=1 NOTARY_PROFILE=trayailimits ./Scripts/package-dmg.sh 0.2.39
+```
+
+Артефакты релиза: `dist/TrayAILimits-0.2.39.dmg`, `dist/TrayAILimits-0.2.39.zip` и стабильные копии `TrayAILimits-macOS.zip`.
 
 Нужны Xcode Command Line Tools / Swift toolchain.
 
@@ -210,7 +225,7 @@ open dist/TrayAILimits-0.2.38.dmg
 ./Scripts/build-app.sh
 ```
 
-`build-app.sh` сам выбирает `CODESIGN_IDENTITY` → «TrayAILimits Dev» → «Apple Development» → ad-hoc. Ad-hoc подпись меняется при каждой пересборке, из-за чего macOS может «забыть» сохранённые сессии и попросить подключить провайдеров заново. Если создан `TrayAILimits Dev`, он имеет приоритет, чтобы обычная пересборка не меняла Keychain ACL.
+`build-app.sh` сам выбирает `CODESIGN_IDENTITY` → «Developer ID Application» → «TrayAILimits Dev» → «Apple Development» → ad-hoc. Для Developer ID включаются hardened runtime и timestamp. Ad-hoc подпись меняется при каждой пересборке, из-за чего macOS может «забыть» сохранённые сессии и попросить подключить провайдеров заново.
 
 Доверие сертификату только для текущего пользователя (без пароля администратора):
 
@@ -338,12 +353,12 @@ Qwen web session без вывода токенов:
 
 ### Gatekeeper / «не удаётся открыть»
 
-Правый клик по приложению → **Открыть**. Локальная подпись (`TrayAILimits Dev` / Apple Development или ad-hoc), без Apple notarization. Apple Developer ID не требуется. Проверить: `codesign -dvv dist/TrayAILimits.app`.
+Официальный релиз подписан Developer ID и нотаризован Apple — открывается двойным кликом. Для локальной сборки без нотаризации: правый клик по приложению → **Открыть**. Проверить подпись: `codesign -dvv dist/TrayAILimits.app`, тикет: `xcrun stapler validate dist/TrayAILimits.app`.
 
 ## Релизы
 
 Все версии и DMG: **[Releases](https://github.com/alebastr12/cursor-limits-tray/releases)**  
-Актуальный: [v0.2.38](https://github.com/alebastr12/cursor-limits-tray/releases/tag/v0.2.38)
+Актуальный: [v0.2.39](https://github.com/alebastr12/cursor-limits-tray/releases/tag/v0.2.39)
 
 ## Лицензия
 

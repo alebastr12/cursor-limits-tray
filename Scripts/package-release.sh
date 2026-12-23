@@ -7,7 +7,7 @@ cd "$ROOT"
 
 VERSION="${1:-}"
 if [[ -z "$VERSION" ]]; then
-  VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo "0.2.38")"
+  VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo "0.2.39")"
   VERSION="${VERSION#v}"
 fi
 
@@ -16,6 +16,10 @@ fi
 DIST="$ROOT/dist"
 APP="$DIST/TrayAILimits.app"
 ZIP="$DIST/TrayAILimits-${VERSION}.zip"
+
+if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+  ./Scripts/notarize.sh "$APP"
+fi
 
 rm -f "$ZIP"
 # ditto preserves .app structure and resource forks better than zip -r
