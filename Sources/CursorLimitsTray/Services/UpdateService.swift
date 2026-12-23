@@ -12,6 +12,7 @@ struct UpdateRelease {
 
 enum UpdateError: LocalizedError {
     case noAsset
+    case feed
     case download
     case checksumMissing
     case checksumMismatch
@@ -22,6 +23,7 @@ enum UpdateError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noAsset: return L10n.tr("update.no_asset")
+        case .feed: return L10n.tr("update.feed_failed")
         case .download: return L10n.tr("update.download_failed")
         case .checksumMissing: return L10n.tr("update.checksum_missing")
         case .checksumMismatch: return L10n.tr("update.checksum_mismatch")
@@ -46,39 +48,116 @@ enum UpdateService {
     static func latestRelease() async throws -> UpdateRelease? {
         guard let current = AppVersion(currentVersion) else { return nil }
 
-        var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        // Use the public Atom feed instead of api.github.com: the unauthenticated
+        // API is rate-limited per IP (shared NAT/VPN hits 403 quickly). Asset
+        // names are deterministic, so the feed is enough to discover a release.
+        var request = URLRequest(url: URL(string: "https://github.com/\(repo)/releases.atom")!)
+        request.setValue("application/atom+xml", forHTTPHeaderField: "Accept")
         request.setValue("TrayAILimits/\(currentVersion)", forHTTPHeaderField: "User-Agent")
 
-        let object = try await HTTPClient.json(for: request)
-        guard let json = object as? [String: Any],
-              let tag = json["tag_name"] as? String,
+        let (data, http) = try await HTTPClient.data(for: request)
+        guard http.statusCode == 200 else { throw UpdateError.feed }
+        guard let entry = ReleaseFeedParser.parse(data).first,
+              let tag = URL(string: entry.link)?.lastPathComponent,
               let latest = AppVersion(tag),
               latest > current
         else { return nil }
 
         let version = latest.description
-        let assets = (json["assets"] as? [[String: Any]]) ?? []
-
-        func assetURL(_ name: String) -> URL? {
-            guard let asset = assets.first(where: { ($0["name"] as? String) == name }),
-                  let value = asset["browser_download_url"] as? String
-            else { return nil }
-            return URL(string: value)
-        }
-
-        let zip = assetURL("TrayAILimits-\(version).zip")
-        let dmg = assetURL("TrayAILimits-\(version).dmg")
-        guard zip != nil || dmg != nil else { throw UpdateError.noAsset }
+        let base = "https://github.com/\(repo)/releases/download/v\(version)/"
+        guard let zip = URL(string: base + "TrayAILimits-\(version).zip"),
+              let dmg = URL(string: base + "TrayAILimits-\(version).dmg")
+        else { throw UpdateError.noAsset }
 
         return UpdateRelease(
             version: version,
             zipURL: zip,
-            checksumURL: assetURL("SHA256SUMS-\(version).txt"),
+            checksumURL: URL(string: base + "SHA256SUMS-\(version).txt"),
             dmgURL: dmg,
-            pageURL: (json["html_url"] as? String).flatMap(URL.init(string:)),
-            notes: (json["body"] as? String) ?? ""
+            pageURL: URL(string: entry.link),
+            notes: plainText(entry.content)
         )
+    }
+
+    static func plainText(_ html: String) -> String {
+        var text = html
+            .replacingOccurrences(of: "(?i)</?(p|li|h[1-6]|ul|ol|div|br)[^>]*>", with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+        let entities = [
+            "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"",
+            "&#39;": "'", "&#x27;": "'", "&nbsp;": " "
+        ]
+        for (entity, value) in entities {
+            text = text.replacingOccurrences(of: entity, with: value)
+        }
+        let lines = text.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        return lines.joined(separator: "\n")
+    }
+}
+
+/// Parses the GitHub releases Atom feed; only the fields needed by the updater.
+private final class ReleaseFeedParser: NSObject, XMLParserDelegate {
+    struct Entry {
+        var link: String
+        var content: String
+    }
+
+    private var entries: [Entry] = []
+    private var inEntry = false
+    private var link = ""
+    private var content = ""
+    private var capturing: String?
+    private var buffer = ""
+
+    static func parse(_ data: Data) -> [Entry] {
+        let delegate = ReleaseFeedParser()
+        let parser = XMLParser(data: data)
+        parser.delegate = delegate
+        guard parser.parse() else { return [] }
+        return delegate.entries
+    }
+
+    func parser(
+        _ parser: XMLParser,
+        didStartElement elementName: String,
+        namespaceURI: String?,
+        qualifiedName qName: String?,
+        attributes attributeDict: [String: String] = [:]
+    ) {
+        if elementName == "entry" {
+            inEntry = true
+            link = ""
+            content = ""
+        } else if inEntry, elementName == "link", attributeDict["rel"] == "alternate" {
+            link = attributeDict["href"] ?? ""
+        } else if inEntry, elementName == "title" || elementName == "content" {
+            capturing = elementName
+            buffer = ""
+        }
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        if capturing != nil { buffer += string }
+    }
+
+    func parser(
+        _ parser: XMLParser,
+        didEndElement elementName: String,
+        namespaceURI: String?,
+        qualifiedName qName: String?
+    ) {
+        if elementName == capturing {
+            if elementName == "content" { content = buffer }
+            capturing = nil
+            buffer = ""
+        } else if elementName == "entry" {
+            if !link.isEmpty {
+                entries.append(Entry(link: link, content: content))
+            }
+            inEntry = false
+        }
     }
 }
 

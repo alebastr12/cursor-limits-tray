@@ -26,6 +26,12 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 - Опциональные уведомления о низком остатке (≤15%, не чаще раза в 12 часов)
 - Автообновление из GitHub Releases (можно отключить в Настройках)
 
+## Что нового в 0.2.40
+
+- Проверка обновлений переведена с GitHub API на публичную Atom-ленту релизов (`releases.atom`): общий IP/VPN больше не упирается в `HTTP 403 API rate limit exceeded`.
+- Скачивание ZIP, SHA-256 и установка по-прежнему идут с GitHub Releases; при недоступности ленты показывается понятная ошибка.
+- Тесты: **121**.
+
 ## Что нового в 0.2.39
 
 - Приложение и DMG подписаны **Developer ID Application** с hardened runtime и нотаризованы Apple; тикет нотаризации закреплён в `.app` и DMG (`stapler`).
@@ -185,9 +191,9 @@ Native macOS menu-bar app for live **Cursor** / **ChatGPT** / **Claude** / **Ope
 
 ## Установка
 
-### DMG (рекомендуется) — v0.2.39
+### DMG (рекомендуется) — v0.2.40
 
-1. Скачайте [**TrayAILimits-0.2.39.dmg**](https://github.com/alebastr12/cursor-limits-tray/releases/download/v0.2.39/TrayAILimits-0.2.39.dmg) или откройте [последний релиз](https://github.com/alebastr12/cursor-limits-tray/releases/latest).
+1. Скачайте [**TrayAILimits-0.2.40.dmg**](https://github.com/alebastr12/cursor-limits-tray/releases/download/v0.2.40/TrayAILimits-0.2.40.dmg) или откройте [последний релиз](https://github.com/alebastr12/cursor-limits-tray/releases/latest).
 2. Перетащите `TrayAILimits.app` в **Программы** (в Finder отображается как **Tray AI limits**).
 3. Релиз подписан Developer ID и нотаризован Apple — запускается обычным двойным кликом. Локальные сборки без нотаризации могут требовать правый клик → **Открыть**.
 4. Старую `CursorLimitsTray.app` можно удалить из Программ.
@@ -201,20 +207,20 @@ git clone https://github.com/alebastr12/cursor-limits-tray.git
 cd cursor-limits-tray
 ./Scripts/setup-signing.sh                  # один раз: локальный identity TrayAILimits Dev
 export CODESIGN_IDENTITY="TrayAILimits Dev"
-./Scripts/package-release.sh 0.2.39
-SKIP_BUILD=1 ./Scripts/package-dmg.sh 0.2.39
-open dist/TrayAILimits-0.2.39.dmg
+./Scripts/package-release.sh 0.2.40
+SKIP_BUILD=1 ./Scripts/package-dmg.sh 0.2.40
+open dist/TrayAILimits-0.2.40.dmg
 ```
 
 Для нотаризованного релиза нужен сертификат Developer ID Application и профиль `notarytool`:
 
 ```bash
 xcrun notarytool store-credentials trayailimits --apple-id "…" --team-id YB4B8ZSCP5
-NOTARY_PROFILE=trayailimits ./Scripts/package-release.sh 0.2.39
-SKIP_BUILD=1 NOTARY_PROFILE=trayailimits ./Scripts/package-dmg.sh 0.2.39
+NOTARY_PROFILE=trayailimits ./Scripts/package-release.sh 0.2.40
+SKIP_BUILD=1 NOTARY_PROFILE=trayailimits ./Scripts/package-dmg.sh 0.2.40
 ```
 
-Артефакты релиза: `dist/TrayAILimits-0.2.39.dmg`, `dist/TrayAILimits-0.2.39.zip` и стабильные копии `TrayAILimits-macOS.zip`.
+Артефакты релиза: `dist/TrayAILimits-0.2.40.dmg`, `dist/TrayAILimits-0.2.40.zip` и стабильные копии `TrayAILimits-macOS.zip`.
 
 Нужны Xcode Command Line Tools / Swift toolchain.
 
@@ -358,7 +364,7 @@ Qwen web session без вывода токенов:
 ## Релизы
 
 Все версии и DMG: **[Releases](https://github.com/alebastr12/cursor-limits-tray/releases)**  
-Актуальный: [v0.2.39](https://github.com/alebastr12/cursor-limits-tray/releases/tag/v0.2.39)
+Актуальный: [v0.2.40](https://github.com/alebastr12/cursor-limits-tray/releases/tag/v0.2.40)
 
 ## Лицензия
 

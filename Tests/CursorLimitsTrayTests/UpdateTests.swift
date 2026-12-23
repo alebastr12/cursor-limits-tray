@@ -38,42 +38,51 @@ final class UpdateServiceTests: XCTestCase {
     }
 
     func testLatestReleaseParsing() async throws {
-        MockURLProtocol.handler = { _ in
-            (200, self.json([
-                "tag_name": "v0.2.99",
-                "html_url": "https://github.com/example/releases/tag/v0.2.99",
-                "body": "Release notes",
-                "assets": [
-                    [
-                        "name": "TrayAILimits-0.2.99.zip",
-                        "browser_download_url": "https://example.com/TrayAILimits-0.2.99.zip"
-                    ],
-                    [
-                        "name": "TrayAILimits-0.2.99.dmg",
-                        "browser_download_url": "https://example.com/TrayAILimits-0.2.99.dmg"
-                    ],
-                    [
-                        "name": "SHA256SUMS-0.2.99.txt",
-                        "browser_download_url": "https://example.com/SHA256SUMS-0.2.99.txt"
-                    ]
-                ]
+        var requestedURL: URL?
+        MockURLProtocol.handler = { request in
+            requestedURL = request.url
+            return (200, self.atom([
+                ("v0.2.99", "&lt;h2&gt;0.2.99&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;Release &amp;amp; notes&lt;/li&gt;&lt;/ul&gt;"),
+                ("v0.2.98", "&lt;p&gt;Old&lt;/p&gt;")
             ]))
         }
 
         let release = try await UpdateService.latestRelease()
+        XCTAssertEqual(requestedURL?.host, "github.com")
+        XCTAssertEqual(requestedURL?.path, "/alebastr12/cursor-limits-tray/releases.atom")
         XCTAssertEqual(release?.version, "0.2.99")
-        XCTAssertEqual(release?.zipURL?.lastPathComponent, "TrayAILimits-0.2.99.zip")
-        XCTAssertEqual(release?.checksumURL?.lastPathComponent, "SHA256SUMS-0.2.99.txt")
-        XCTAssertEqual(release?.notes, "Release notes")
+        XCTAssertEqual(
+            release?.zipURL?.absoluteString,
+            "https://github.com/alebastr12/cursor-limits-tray/releases/download/v0.2.99/TrayAILimits-0.2.99.zip"
+        )
+        XCTAssertEqual(
+            release?.checksumURL?.lastPathComponent,
+            "SHA256SUMS-0.2.99.txt"
+        )
+        XCTAssertEqual(release?.dmgURL?.lastPathComponent, "TrayAILimits-0.2.99.dmg")
+        XCTAssertEqual(release?.pageURL?.absoluteString, "https://github.com/alebastr12/cursor-limits-tray/releases/tag/v0.2.99")
+        XCTAssertEqual(release?.notes, "0.2.99\nRelease & notes")
     }
 
     func testNoUpdateWhenCurrentIsNewer() async throws {
         UpdateService.currentVersionOverride = "9.0.0"
-        MockURLProtocol.handler = { _ in
-            (200, self.json(["tag_name": "v0.2.99", "assets": []]))
-        }
+        MockURLProtocol.handler = { _ in (200, self.atom([("v0.2.99", "")])) }
         let release = try await UpdateService.latestRelease()
         XCTAssertNil(release)
+    }
+
+    func testFeedHTTPErrorThrowsLocalizedFailure() async {
+        MockURLProtocol.handler = { _ in
+            (403, Data(#"{"message":"API rate limit exceeded"}"#.utf8))
+        }
+        do {
+            _ = try await UpdateService.latestRelease()
+            XCTFail("Expected feed failure")
+        } catch let error as UpdateError {
+            XCTAssertEqual(error.errorDescription, L10n.tr("update.feed_failed"))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
     }
 
     func testChecksumParsing() {
@@ -88,7 +97,23 @@ final class UpdateServiceTests: XCTestCase {
         XCTAssertNil(UpdateInstaller.parseChecksum(sums, assetName: "missing.zip"))
     }
 
-    private func json(_ object: [String: Any]) -> Data {
-        try! JSONSerialization.data(withJSONObject: object)
+    private func atom(_ entries: [(String, String)]) -> Data {
+        let body = entries.map { tag, content in
+            """
+            <entry>
+              <id>tag:github.com,2008:Repository/1/\(tag)</id>
+              <link rel="alternate" type="text/html" href="https://github.com/alebastr12/cursor-limits-tray/releases/tag/\(tag)"/>
+              <title>\(tag)</title>
+              <content type="html">\(content)</content>
+            </entry>
+            """
+        }.joined(separator: "\n")
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+        \(body)
+        </feed>
+        """
+        return Data(xml.utf8)
     }
 }

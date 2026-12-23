@@ -205,6 +205,7 @@
 "update.failed" = "Не удалось обновить: %@";
 "update.failed_title" = "Не удалось обновить";
 "update.no_asset" = "В релизе нет файла для установки.";
+"update.feed_failed" = "Не удалось проверить обновления на GitHub.";
 "update.download_failed" = "Не удалось скачать обновление.";
 "update.checksum_missing" = "В релизе нет контрольной суммы.";
 "update.checksum_mismatch" = "Контрольная сумма не совпадает.";

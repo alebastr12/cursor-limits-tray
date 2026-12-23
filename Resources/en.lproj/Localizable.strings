@@ -205,6 +205,7 @@
 "update.failed" = "Update failed: %@";
 "update.failed_title" = "Update failed";
 "update.no_asset" = "This release has no installable asset.";
+"update.feed_failed" = "Couldn’t check GitHub Releases.";
 "update.download_failed" = "Couldn’t download the update.";
 "update.checksum_missing" = "The update checksum is missing.";
 "update.checksum_mismatch" = "The update checksum doesn’t match.";
